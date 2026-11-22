@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /AI주 급락과 한국 시장/ })
+    .getByRole("link", { name: /급락 뒤 중복 노출 점검/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/saturday-market-ai-drawdown-2026-11-21\/$/,
+    /\/blog\/posts\/sunday-market-overlap-audit-2026-11-22\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "AI주 급락과 한국 시장",
+    "급락 뒤 중복 노출 점검",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "세계 지도를 사이에 둔 시장 보드와 반도체 웨이퍼 및 유조선 일러스트",
+    "두 투자 바구니의 반도체 타일이 공통 위험으로 연결된 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /AI주 급락과 한국 시장/,
+      name: /급락 뒤 중복 노출 점검/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 35강: 겹치는 구간 읽기/,
+      name: /Kotlin 심화: 복사의 수명/,
     }),
   ).toBeVisible();
 });

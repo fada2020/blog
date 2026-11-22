@@ -1,0 +1,88 @@
+---
+title: "Kotlin 심화: 복사의 수명"
+description: "임시 목록, 얕은 복사, 값 스냅샷을 구분하고 지연 실행 경계에서 보존할 데이터를 실습합니다."
+publishedAt: 2026-11-22T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "deep-dive"
+heroImage: "../../assets/blog/kotlin-snapshot-lifetime-2026-11-22/cover.webp"
+heroImageAlt: "임시 데이터 창에서 보관함으로 타일을 복사하는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+---
+
+이번 주의 [chunked 묶음 처리](/blog/posts/kotlin-chunked-batch-2026-11-20/)와 [windowed 구간 읽기](/blog/posts/kotlin-windowed-overlap-2026-11-21/)에는 같은 주의사항이 있었습니다. 변환 콜백으로 받은 목록을 나중에 처리할 작업에 그대로 넣으면 안 됩니다. 그렇다고 `toList()` 한 번으로 원소의 모든 값이 고정되는 것도 아닙니다. 오늘은 두 경계를 분리했습니다.
+
+검증일은 2026년 11월 22일 KST입니다. [공식 릴리스](https://kotlinlang.org/docs/releases.html)의 최신 안정판 Kotlin 2.4.21을 기준으로 했습니다. 2.5 사전 공개판은 제외했습니다. 이번 주에는 12편이 발행되어 주간 심화 편성 조건을 충족했습니다.
+
+## 목록과 원소는 별개의 층입니다
+
+[windowed 계약](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/windowed.html)은 변환 함수에 전달한 목록의 사용 범위를 그 함수 내부로 제한합니다. [chunked 계약](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/chunked.html)도 같은 제약을 명시합니다. 콜백에서 합계 같은 값으로 바꾸거나, 보관하려면 목록 스냅샷을 만들어야 합니다.
+
+| 보관 방법 | 보존하는 것 | 남는 위험 |
+| --- | --- | --- |
+| 콜백 인자를 그대로 저장 | 보존을 보장하지 못함 | 임시 목록의 수명 위반 |
+| toList로 저장 | 원소 참조들의 목록 | 원소 내부 변경 |
+| 불변 값 DTO로 변환 | 선택한 필드의 값 | 읽는 도중 동시 변경 |
+
+Java의 읽기 전용 목록 뷰를 떠올리면 이해하기 좋습니다. 수정 메서드가 보이지 않는 것과 안에 든 객체가 불변이라는 것은 별개입니다. Kotlin의 `List`도 호출부에서 변경 작업을 노출하지 않는 인터페이스이지, 전체 객체 그래프를 얼리는 장치가 아닙니다. [컬렉션 개요](https://kotlinlang.org/docs/collections-overview.html)
+
+## 구현보다 수명 계약
+
+구간 순회 구현은 버퍼를 재사용할 수 있습니다. 하지만 이 글의 설계 기준은 특정 실행에서 같은 인스턴스가 몇 번 재사용됐는지가 아니라 공식 수명 계약입니다. 잘못된 코드가 현재 우연히 기대한 값을 보여도 안전하다는 증거가 되지 않습니다.
+
+`windowed(3) { it }`처럼 콜백 인자를 결과로 반환하는 방식도 목록을 밖으로 유출합니다. 반면 변환 콜백 없는 `windowed(3)`는 API가 각 창의 스냅샷 목록을 돌려주는 형태입니다. 두 호출은 반환형이 비슷해 보여도 선택한 오버로드의 계약을 따로 읽어야 합니다.
+
+## 독립 실행 실습
+
+아래 예제는 실제 비동기 스레드 대신 함수를 큐에 넣고 나중에 호출해 지연 실행 경계를 재현합니다. 웹 서버나 DB 없이 실행할 수 있습니다.
+
+```kotlin
+data class Reading(var amount: Int)
+data class FrozenReading(val amount: Int)
+
+fun main() {
+    val readings = listOf(Reading(10), Reading(20), Reading(30))
+    val shallow_windows = readings.windowed(2) { it.toList() }
+    val frozen_windows = readings.windowed(2) { window ->
+        window.map { FrozenReading(it.amount) }
+    }
+    check(shallow_windows.map { it.size } == listOf(2, 2))
+    check(shallow_windows[0][0] === readings[0])
+    readings[0].amount = 99
+    check(shallow_windows[0][0].amount == 99)
+    check(frozen_windows[0][0].amount == 10)
+
+    val mutable_values = mutableListOf(1, 2, 3)
+    val copied_values = mutable_values.toList()
+    mutable_values.add(4)
+    check(copied_values == listOf(1, 2, 3))
+
+    val pending_jobs = mutableListOf<() -> Int>()
+    readings.chunked(2) { temporary ->
+        val captured_values = temporary.map { it.amount }
+        pending_jobs.add { captured_values.sum() }
+    }
+    readings[1].amount = 200
+    check(pending_jobs.map { it() } == listOf(119, 30))
+    check(readings.windowed(2).map { it.size } == listOf(2, 2))
+    println("7 checks passed")
+}
+```
+
+Kotlin/JVM 2.4.21, JDK 21에서 7개 check로 목록 구조의 독립성과 원소 참조의 공유, 값 캡처 후 실행을 확인했습니다. 실제 스레드 경쟁이나 메시지 브로커의 전달 보장은 시험하지 않았습니다. `FrozenReading`은 정수 필드만 가진 예제입니다. 중첩 가변 목록을 넣으면 그 안의 값도 별도로 복사해야 합니다.
+
+## Spring 작업 큐에 적용하는 선택 기준
+
+요청 스레드에서 만든 작업을 나중에 실행한다면 작업 큐에 넣기 전에 필요한 식별자와 값을 확정합니다. 설명용 입력 `{"amounts":[10,20,30]}`을 두 개씩 묶어 합산하면 `[30,30]`입니다. 이것은 메모리 예제이며 HTTP 경로·헤더·응답 상태 코드·DB 저장값은 변경 없음입니다.
+
+영속성 엔티티를 통째로 큐에 넣으면 목록 수명 외에도 트랜잭션 종료, 지연 로딩, 실행 사이의 상태 변경이라는 문제가 생깁니다. 작업 시점의 최신 상태가 필요하면 ID와 버전을 넘겨 다시 읽는 설계를, 요청 시점의 값이 필요하면 값 DTO를 넘기는 설계를 검토합니다. 어느 쪽도 이 예제만으로 트랜잭션 일관성이 보장되지는 않습니다.
+
+## 흔한 실패와 비용
+
+`toList()`는 [API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/to-list.html)에 따라 원소를 담은 목록을 반환하지만 깊은 복사를 약속하지 않습니다. 데이터 클래스 `copy()` 역시 중첩 객체까지 새로 만들지 않습니다. [데이터 클래스 문서](https://kotlinlang.org/docs/data-classes.html)
+
+창 크기가 W이고 창 수가 M이면 모든 창을 보관하는 방식은 대략 M×W개의 참조를 보존할 수 있습니다. 필요한 결과가 합계 한 개라면 콜백 안에서 합계로 줄이는 편이 저장 공간을 줄입니다. 이는 구조 분석이며 처리 속도 벤치마크는 아닙니다.
+
+이번 주 [mapNotNull](/blog/posts/kotlin-map-not-null-2026-11-19/)에서 변환과 제외를 구분했듯, 이번에는 관찰용 목록과 나중에 실행할 명령의 수명을 구분했습니다. 다음 실습에서는 값을 복사하는 동안 다른 스레드가 원소를 바꾸면 일관된 스냅샷을 얻을 수 있는지 따로 시험할 계획입니다.
