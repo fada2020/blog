@@ -1,0 +1,118 @@
+---
+title: "Flutter 39강: 새로고침 완료 시점"
+description: "RefreshIndicator에 실제 갱신 Future를 연결하고 실패와 화면 종료 뒤 상태 갱신을 구분합니다."
+publishedAt: 2026-11-23T08:30:00+09:00
+draft: false
+category: "Frontend"
+tags: ["Flutter", "Dart", "Spring Boot", "State"]
+kind: "learning"
+heroImage: "../../assets/blog/flutter-refresh-future-2026-11-23/cover.webp"
+heroImageAlt: "목록 카드와 새로고침 화살표 옆에 모래시계가 놓인 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 모바일 앱 학습"
+lesson: 39
+---
+
+새로고침 표시가 사라지는 시점과 데이터가 도착하는 시점을 맞췄습니다. [38강의 삭제 확인](/blog/posts/flutter-dismissible-confirm-2026-11-18/)에서는 Future로 사용자 결정을 기다렸습니다. 이번에는 같은 비동기 경계를 목록 갱신에 적용합니다.
+
+> **검증일: 2026년 11월 23일 KST.** 공식 릴리스 목록에서 확인한 안정 릴리스는 Flutter 3.50.0입니다. 아래 API 계약을 기준으로 작성했습니다. 로컬 Flutter 3.50.0 / Dart 3.14.0에서 실행했으며 결과는 검증 절에 기록했습니다. beta·preview는 안정판으로 취급하지 않았습니다.
+
+## Spring의 비동기 응답과 비교합니다
+
+Spring에서 작업을 시작했다는 사실과 그 작업의 응답이 완료됐다는 사실은 다릅니다. Flutter도 `onRefresh`에서 비동기 함수를 호출만 하고 반환하면 실제 조회보다 먼저 표시가 끝날 수 있습니다. [공식 onRefresh 계약](https://api.flutter.dev/flutter/material/RefreshIndicator/onRefresh.html)은 새로고침 작업이 끝날 때 반환 Future가 완료돼야 한다고 설명합니다.
+
+```dart
+// 작업은 계속되지만 콜백의 Future는 먼저 완료될 수 있습니다.
+onRefresh: () async { load_rows(); },
+// 호출자에게 작업의 완료를 전달합니다.
+onRefresh: () => load_rows(),
+```
+
+`await load_rows()`도 사용할 수 있습니다. 단순히 `async`를 붙인다고 내부 작업까지 자동으로 기다리는 것은 아닙니다. 반대로 Future가 완료됐다고 서버 데이터가 반드시 성공한 것도 아닙니다. 실패를 잡고 화면에 오류를 표시한 뒤 정상 완료할 수도 있습니다.
+
+## 짧은 목록도 당길 수 있게 합니다
+
+[RefreshIndicator 문서](https://api.flutter.dev/flutter/material/RefreshIndicator-class.html)는 내용이 화면보다 짧을 때 `AlwaysScrollableScrollPhysics`를 사용하도록 안내합니다. 이 위젯은 세로 스크롤을 대상으로 합니다. 일반 Column을 감싸는 것만으로 스크롤 알림이 만들어지지 않습니다.
+
+아래 코드는 `flutter create refresh_demo`로 만든 프로젝트의 `lib/main.dart`에 넣습니다. 외부 서버 없이 Future를 기다리는 동작을 재현합니다. 자체 변수·함수는 snake_case, Flutter가 정의한 API 이름은 원문을 유지했습니다.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: RefreshPage()));
+
+class RefreshPage extends StatefulWidget {
+  const RefreshPage({super.key});
+  @override
+  State<RefreshPage> createState() => _RefreshPageState();
+}
+
+class _RefreshPageState extends State<RefreshPage> {
+  int revision = 0;
+  String? error_text;
+
+  Future<void> load_rows() async {
+    try {
+      final next_revision = await Future<int>.delayed(
+        const Duration(milliseconds: 300),
+        () => revision + 1,
+      );
+      if (!mounted) return;
+      setState(() {
+        revision = next_revision;
+        error_text = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => error_text = '갱신하지 못했습니다');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('목록 새로고침')),
+    body: RefreshIndicator(
+      onRefresh: load_rows,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          ListTile(title: Text('버전 $revision')),
+          if (error_text != null) ListTile(title: Text(error_text!)),
+        ],
+      ),
+    ),
+  );
+}
+```
+
+## 성공·실패·화면 종료의 차이
+
+| 경계 | 화면에 적용할 결과 |
+| --- | --- |
+| 300ms 뒤 정상 완료 | 버전 0 → 버전 1 |
+| 조회 실패 | 기존 버전 유지·오류 표시 |
+| 기다리는 동안 화면 종료 | setState 호출 생략 |
+
+`mounted`는 State가 트리에 있는지 확인합니다. 요청 자체를 취소하거나 순서를 보장하지는 않습니다. 이 예제는 한 RefreshIndicator에서 시작한 새로고침만 다루며, 버튼·자동 갱신 등 여러 진입점의 동시 요청은 구현하지 않았습니다. 실제 앱에서는 단일 진행 Future 공유, 요청 세대 번호, 취소 가능한 클라이언트 중 필요한 방식을 선택합니다.
+
+실패 실습은 지연 함수의 본문을 `() => throw StateError('demo')`로 바꿔 수행할 수 있습니다. 화면에는 기존 버전과 오류가 함께 남아야 합니다. 오류를 화면에 표시한 뒤 catch에서 반환하므로 이 샘플의 Future는 정상 완료됩니다. 다른 호출자가 성공 여부를 알아야 한다면 결과 타입이나 예외 전달 계약을 별도로 정해야 합니다.
+
+## 서버를 붙일 때 확인할 계약
+
+현재 예제의 HTTP 경로·헤더·JSON 응답·상태 코드·DB 저장값은 변경 없음입니다. 메모리의 `revision`만 갱신하며 앱 재실행 시 0으로 돌아갑니다. 서버를 연결한다면 조회 성공과 파싱 성공 뒤에만 새 목록을 적용하고, 인증 실패와 통신 실패를 구분해야 합니다. 화면이 살아 있다는 사실만으로 응답이 최신이라는 보장은 없습니다.
+
+## 검증과 연습
+
+Flutter 3.50.0 / Dart 3.14.0에서 위젯 테스트 1개를 통과했습니다. 299ms까지 기존 값 유지, 300ms 뒤 갱신, 화면 종료 뒤 완료 시 예외 없음을 검사했습니다. 실패 주입은 위 연습 절차로 제공하며 자동 테스트에는 포함하지 않았습니다. 분석에는 오류·경고가 없고 `material.dart`의 폐기 예정 정보 1건이 있었습니다. SDK가 안내하는 후속 경로는 `package:material_ui/material_ui.dart`이며, 이 예제는 기존 import의 호환 경로를 사용했습니다. 테스트 파일에도 동일한 정보가 1건 나왔습니다. `flutter analyze --no-fatal-infos`로 정보 수준과 실패를 구분했습니다. 실제 Android·iOS 기기의 터치·화면 낭독 동작이나 원격 서버는 검증 범위에 포함하지 않았습니다.
+
+1. 짧은 목록에서 아래로 당기고 300ms 전에는 버전이 바뀌지 않는지 확인합니다.
+2. 실패를 주입하고 기존 값이 유지되는지 확인합니다.
+3. 요청 직후 화면을 닫고 완료 뒤 예외가 없는지 확인합니다.
+
+## 공식 자료
+
+- [Flutter 안정 릴리스 목록](https://docs.flutter.dev/release/release-notes)
+- [RefreshIndicator API](https://api.flutter.dev/flutter/material/RefreshIndicator-class.html)
+- [onRefresh의 Future 계약](https://api.flutter.dev/flutter/material/RefreshIndicator/onRefresh.html)
+- [State.mounted](https://api.flutter.dev/flutter/widgets/State/mounted.html)

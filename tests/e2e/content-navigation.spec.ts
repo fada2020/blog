@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /급락 뒤 중복 노출 점검/ })
+    .getByRole("link", { name: /예금 갈아타기 손익분기점/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/sunday-market-overlap-audit-2026-11-22\/$/,
+    /\/blog\/posts\/monday-money-deposit-switch-break-even-2026-11-23\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "급락 뒤 중복 노출 점검",
+    "예금 갈아타기 손익분기점",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "두 투자 바구니의 반도체 타일이 공통 위험으로 연결된 일러스트",
+    "두 저축 항아리 사이 다리 입구에 비용 동전과 달력이 놓인 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /급락 뒤 중복 노출 점검/,
+      name: /예금 갈아타기 손익분기점/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 심화: 복사의 수명/,
+      name: /Flutter 39강: 새로고침 완료 시점/,
     }),
   ).toBeVisible();
 });
@@ -111,14 +111,14 @@ test("카테고리와 태그로 공개 글을 탐색할 수 있다", async ({ pa
   await expect(page).toHaveURL(/\/blog\/categories\/Frontend\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Frontend 글");
   await expect(
-    page.getByRole("link", { name: /Flutter 38강: 밀어서 삭제하기/ }),
+    page.getByRole("link", { name: /Flutter 39강: 새로고침 완료 시점/ }),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "#Flutter", exact: true }).first().click();
   await expect(page).toHaveURL(/\/blog\/tags\/Flutter\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("#Flutter");
   await expect(
-    page.getByRole("link", { name: /Flutter 38강: 밀어서 삭제하기/ }),
+    page.getByRole("link", { name: /Flutter 39강: 새로고침 완료 시점/ }),
   ).toBeVisible();
 });
 
@@ -150,7 +150,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("학습 글");
   await expect(
     page.getByRole("link", {
-      name: "Kotlin 31강: associateBy와 중복 키",
+      name: "Flutter 39강: 새로고침 완료 시점",
     }),
   ).toBeVisible();
 
@@ -158,7 +158,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page).toHaveURL(/\/blog\/kinds\/learning\/page\/2\/$/);
   await expect(
     page.getByRole("link", {
-      name: "Spring Boot 개발자를 위한 Flutter 서른한째 걸음: debounce와 타이머 해제",
+      name: "Kotlin 31강: associateBy와 중복 키",
     }),
   ).toBeVisible();
 });
