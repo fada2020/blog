@@ -204,7 +204,7 @@ test("새 IT 브리핑은 모바일에서 광고 슬롯을 포함해 가로로 �
   await page.setViewportSize(viewports[0]);
   await gotoDomReady(
     page,
-    "/blog/posts/monday-money-deposit-switch-break-even-2026-11-23/",
+    "/blog/posts/toddler-age-reservation-2026-11-27/",
   );
 
   const hasHorizontalOverflow = await page.evaluate(
