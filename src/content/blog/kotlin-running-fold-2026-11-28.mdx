@@ -1,0 +1,96 @@
+---
+title: "Kotlin 37강: 누적값의 이력"
+description: "runningFold의 초기값·결과 길이와 변경 가능한 누산기의 참조 공유 문제를 확인합니다."
+publishedAt: 2026-11-28T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "learning"
+heroImage: "../../assets/blog/kotlin-running-fold-2026-11-28/cover.webp"
+heroImageAlt: "시작 블록과 단계마다 쌓이는 누적 블록을 표현한 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 Kotlin 학습"
+lesson: 37
+---
+
+## 이번 주 개념
+
+중간 누적값을 모두 남겨야 한다면 `runningFold`를 사용할 수 있습니다. 초기값도 결과에 포함되므로 입력이 세 개라면 결과는 네 개입니다. 빈 입력도 초기값 한 개를 남깁니다.
+
+> 검증일: 2026년 11월 28일 KST. [공식 릴리스](https://kotlinlang.org/docs/releases.html)와 [Gradle 플러그인 등록부](https://plugins.gradle.org/plugin/org.jetbrains.kotlin.jvm)를 대조한 최신 안정판 Kotlin 2.4.21 기준입니다. 등록부의 최신 항목인 2.5.0-RC2는 안정판으로 취급하지 않았습니다.
+
+[36강](/blog/posts/kotlin-adjacent-delta-2026-11-27/)에서는 이웃한 누적값의 차이를 구했습니다. 이번에는 변화량으로 누적값을 복원합니다. 단, 같은 초기값·순서·단위를 사용할 때만 두 계산을 연결할 수 있습니다.
+
+## Java와 Spring에서 옮길 때
+
+Java에서는 합계 변수와 결과 목록을 두고 반복할 때마다 값을 추가했습니다. Kotlin에서도 그 방법은 유효합니다. `fold`는 마지막 누적값만 필요할 때, `runningFold`는 각 단계의 값이 필요할 때 선택합니다. Java Stream의 `reduce`에 외부 목록 변경을 섞어 중간 이력을 수집하면 병렬 실행과 부수 효과를 함께 고민해야 합니다. 순차 누적의 요구를 먼저 명확하게 적는 편이 낫습니다.
+
+| 목적 | 함수 | 빈 입력 결과 |
+| --- | --- | --- |
+| 최종값 하나 | fold | 초기값 |
+| 초기값 포함 이력 | runningFold | 초기값 한 개 |
+| 첫 원소부터 이력 | runningReduce | 빈 목록 |
+
+Spring 응답이 원래 입력과 같은 길이의 목록이었다면 초기값을 추가하는 변경은 계약 변경입니다. 아래 예제의 첫 10은 새 이벤트 결과가 아니라 계산 시작 상태입니다. 기존 DTO 필드나 목록 길이를 구현 편의에 맞춰 바꾸지 않습니다.
+
+## 최소 실행 예제
+
+작업 개수의 가상 변화량을 사용했습니다. JVM 예제는 정수 범위를 넘으면 예외를 내도록 `Math.addExact`를 사용합니다. 다른 Kotlin 플랫폼으로 그대로 옮기는 예제는 아닙니다.
+
+```kotlin
+fun main() {
+    val deltas = listOf(4L, -1L, 8L)
+    val history = deltas.runningFold(10L) { total, delta ->
+        Math.addExact(total, delta)
+    }
+    check(history == listOf(10L, 14L, 13L, 21L))
+    check(history.size == deltas.size + 1)
+    check(emptyList<Long>().runningFold(10L) { a, b -> a + b }
+        == listOf(10L))
+    check(deltas.runningReduce { a, b -> a + b } == listOf(4L, 3L, 11L))
+    check(emptyList<Long>().runningReduce { a, b -> a + b }.isEmpty())
+    check(history.zipWithNext { a, b -> b - a } == deltas)
+    check(runCatching {
+        listOf(1L).runningFold(Long.MAX_VALUE) { a, b -> Math.addExact(a, b) }
+    }.exceptionOrNull() is ArithmeticException)
+
+    val unsafe_history = listOf(1, 2).runningFold(mutableListOf<Int>()) { acc, value ->
+        acc.add(value)
+        acc
+    }
+    check(unsafe_history[0] === unsafe_history[2])
+    check(unsafe_history.all { it == listOf(1, 2) })
+    val safe_history = listOf(1, 2).runningFold(emptyList<Int>()) { acc, value ->
+        acc + value
+    }
+    check(safe_history == listOf(emptyList<Int>(), listOf(1), listOf(1, 2)))
+    println(history)
+}
+```
+
+예상 출력은 `[10, 14, 13, 21]`입니다. Kotlin/JVM 2.4.21과 JDK 21에서 위 열 개의 검사를 실행했습니다. DB 읽기 순서나 실제 API 응답을 검증한 것은 아닙니다.
+
+## 과거 결과가 바뀌는 이유
+
+`unsafe_history`는 각 단계에서 같은 목록 객체를 반환했습니다. 바깥 결과가 세 칸이어도 그 안의 참조는 같은 객체입니다. 마지막에 2를 추가하면 처음 상태라고 생각했던 칸도 `[1,2]`로 보입니다. [공식 API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/running-fold.html)는 누산기를 변경하지 말라고 경고합니다.
+
+`safe_history`의 `acc + value`는 단계마다 새 목록을 만듭니다. 이것이 임의의 중첩 객체까지 깊게 복사해 주지는 않습니다. 변경 가능한 객체를 원소로 넣었다면 그 객체의 수명도 따로 관리해야 합니다.
+
+## 길이와 비용을 먼저 정합니다
+
+숫자 누적은 입력 n개에 대해 n번 계산하고 n+1개 결과를 보관합니다. 반면 각 단계에서 커지는 목록을 복사하는 위 안전 예제는 복사하는 원소의 총수가 제곱 수준으로 늘 수 있습니다. 긴 이력에 그대로 적용하기 전에 필요한 결과가 마지막 값인지, 모든 시점의 완전한 목록인지 확인합니다.
+
+입력은 스스로 정렬되지 않습니다. 재고 변동, 잔액, 상태 전이를 기록할 때는 순서와 중복 이벤트 처리부터 정해야 합니다. 금액에 이 예제의 단순 정수를 옮긴다면 최소 화폐 단위와 반올림 규칙도 별도 계약입니다.
+
+## 연습 문제
+
+1. 초기값을 0으로 바꿨을 때 무엇이 달라지는지 설명합니다.
+2. 정렬이 필요한 이벤트에 시각과 순서 키를 붙이고 같은 시각의 처리 규칙을 정합니다.
+3. 마지막 값만 필요한 요구로 바꾸고 `fold`와 결과·메모리를 비교합니다.
+
+## 참고자료
+
+- [runningFold 초기값·누산기 경계](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/running-fold.html)
+- [runningReduce 첫 원소와 빈 입력](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/running-reduce.html)
+- [Kotlin 안정판 이력](https://kotlinlang.org/docs/releases.html)

@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /두 돌 외출은 예약 연령부터/ })
+    .getByRole("link", { name: /금리 인상과 단축장 읽기/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/toddler-age-reservation-2026-11-27\/$/,
+    /\/blog\/posts\/saturday-market-rate-calendar-2026-11-28\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "두 돌 외출은 예약 연령부터",
+    "금리 인상과 단축장 읽기",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "작은 신발과 접은 유모차 옆 실내 놀이 공간을 표현한 일러스트",
+    "금리 계단과 두 시장의 시계 및 반도체와 유조선을 표현한 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /두 돌 외출은 예약 연령부터/,
+      name: /금리 인상과 단축장 읽기/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 36강: 이웃한 값의 차이/,
+      name: /Kotlin 37강: 누적값의 이력/,
     }),
   ).toBeVisible();
 });
