@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /금리 인상과 단축장 읽기/ })
+    .getByRole("link", { name: /실질금리와 성장주 가치 읽기/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/saturday-market-rate-calendar-2026-11-28\/$/,
+    /\/blog\/posts\/sunday-market-real-yield-2026-11-29\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "금리 인상과 단축장 읽기",
+    "실질금리와 성장주 가치 읽기",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "금리 계단과 두 시장의 시계 및 반도체와 유조선을 표현한 일러스트",
+    "두 금리 기둥의 차이와 세계 시장의 반도체 및 선박을 표현한 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /금리 인상과 단축장 읽기/,
+      name: /실질금리와 성장주 가치 읽기/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 37강: 누적값의 이력/,
+      name: /Kotlin 심화: 이벤트 재생의 경계/,
     }),
   ).toBeVisible();
 });

@@ -9,15 +9,15 @@ test("검색 인덱스는 공개 글의 여섯 필드만 포함한다", async ({
   expect(response.ok()).toBe(true);
 
   const entries = await response.json();
-  expect(entries).toHaveLength(192);
+  expect(entries).toHaveLength(194);
   expect(Object.keys(entries[0]).sort()).toEqual(
     ["category", "description", "href", "publishedAt", "tags", "title"].sort(),
   );
   expect(entries[0].title).toBe(
-    "금리 인상과 단축장 읽기",
+    "실질금리와 성장주 가치 읽기",
   );
   expect(entries[0].href).toBe(
-    "/blog/posts/saturday-market-rate-calendar-2026-11-28/",
+    "/blog/posts/sunday-market-real-yield-2026-11-29/",
   );
   expect(JSON.stringify(entries)).not.toContain("작성 중인 배포 점검 메모");
 });

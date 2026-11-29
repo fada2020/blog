@@ -1,0 +1,99 @@
+---
+title: "Kotlin 심화: 이벤트 재생의 경계"
+description: "순서·중복·불변 상태와 체크포인트를 독립 예제로 검증합니다."
+publishedAt: 2026-11-29T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "deep-dive"
+heroImage: "../../assets/blog/kotlin-event-replay-2026-11-29/cover.webp"
+heroImageAlt: "이벤트 타일이 순서대로 상태 계산기를 통과하고 중복 타일은 차단되는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+---
+
+이번 주 [이웃한 값의 차이](/blog/posts/kotlin-adjacent-delta-2026-11-27/)와 [누적값의 이력](/blog/posts/kotlin-running-fold-2026-11-28/)을 연결하면 상태를 재생하는 작은 모델을 만들 수 있습니다. 합계 함수만으로 운영 이력이 완성되지는 않습니다. 같은 이벤트를 두 번 읽거나 순서를 바꾸었을 때의 정책이 필요합니다.
+
+검증일은 2026년 11월 29일 KST입니다. [공식 릴리스 문서](https://kotlinlang.org/docs/releases.html)의 최신 안정판 Kotlin 2.4.21을 기준으로 했습니다. 사전 공개 버전은 안정판 기준에서 제외했습니다. 이번 주 월~토에는 기술 글 3편이 실제 발행되어 주간 심화 조건을 충족했습니다.
+
+## 계산과 전달을 분리합니다
+
+이 글의 reducer는 이전 상태와 이벤트로 다음 상태를 만드는 함수입니다. 네트워크 요청, 현재 시각 읽기, DB 저장을 함수 안에 넣지 않습니다. 같은 입력을 다시 계산할 때 결과를 비교할 수 있도록 만드는 설계입니다. 이 성질은 메시지가 한 번만 전달된다는 보장과는 별개입니다.
+
+숫자 덧셈은 순서를 바꾸어도 최종 합이 같을 수 있습니다. 그러나 중간 상태는 달라집니다. 잔액 부족 검사나 상태 전이가 들어가면 성공 여부까지 달라질 수 있습니다. 최종 합이 같다는 검사 하나만으로 이벤트 순서를 검증하지 못하는 이유입니다.
+
+Java/Spring 개발자는 엔티티의 값을 직접 바꾸는 서비스 메서드와 비교할 수 있습니다. 여기서는 상태 계산 결과를 값 객체로 받고, 저장과 충돌 처리는 호출 계층에서 맡기는 방법을 실험합니다. 실제 프로젝트 코드나 저장소를 사용하지 않았습니다.
+
+## 순번을 모델에 넣습니다
+
+샘플은 하나의 스트림에 대해 1부터 연속된 순번만 허용합니다. 다른 스트림이 섞이지 않고 누락 없는 전체 이벤트를 읽는다는 전제입니다. DB 전체의 자동 증가 ID를 이 순번으로 대체하면 다른 행의 삽입 때문에 빈 번호가 생길 수 있습니다. 도메인의 스트림 버전과 저장소 전체 ID는 다르게 설계해야 합니다.
+
+| 입력 상황 | 예제의 처리 | 운영에서 추가할 결정 |
+| --- | --- | --- |
+| 다음 순번 | 새 상태 계산 | 저장 충돌 검사 |
+| 이미 처리한 순번 | 예외 | 동일 재전송인지 판별 |
+| 순번 건너뜀 | 예외 | 대기·재조회·격리 정책 |
+
+중복을 조용히 버리는 대신 예외로 드러냈습니다. 실제 소비자는 같은 ID인데 내용이 다른 이벤트와 동일한 재전송을 구분해야 합니다. 중복 제거 키의 보관 기간과 처리 결과 저장의 원자성도 별도 요구입니다. 이 메모리 함수는 그 문제를 해결하지 않습니다.
+
+## 독립 실행 실습
+
+```kotlin
+data class Event(val sequence: Long, val delta: Long)
+data class State(val sequence: Long, val amount: Long)
+
+fun apply_event(state: State, event: Event): State {
+    require(event.sequence == Math.addExact(state.sequence, 1L))
+    return State(event.sequence, Math.addExact(state.amount, event.delta))
+}
+
+fun main() {
+    val initial = State(0L, 10L)
+    val events = listOf(Event(1L, 4L), Event(2L, -1L), Event(3L, 8L))
+    val history = events.runningFold(initial, ::apply_event)
+    check(history.map { it.amount } == listOf(10L, 14L, 13L, 21L))
+    check(history.last() == events.fold(initial, ::apply_event))
+    check(initial == State(0L, 10L))
+    check(emptyList<Event>().fold(initial, ::apply_event) == initial)
+    val checkpoint = history[2]
+    check(events.drop(2).fold(checkpoint, ::apply_event) == history.last())
+    check(events.runningFold(initial, ::apply_event) == history)
+    check(runCatching { apply_event(history[1], events[0]) }
+        .exceptionOrNull() is IllegalArgumentException)
+    check(runCatching { events.reversed().fold(initial, ::apply_event) }
+        .exceptionOrNull() is IllegalArgumentException)
+    check(runCatching { apply_event(initial, Event(2L, 1L)) }
+        .exceptionOrNull() is IllegalArgumentException)
+    check(runCatching { apply_event(State(0L, Long.MAX_VALUE), Event(1L, 1L)) }
+        .exceptionOrNull() is ArithmeticException)
+    println(history.map { it.amount })
+}
+```
+
+Kotlin/JVM 2.4.21, JDK 21에서 위 열 개의 `check`를 실행했습니다. 출력은 `[10, 14, 13, 21]`입니다. 빈 입력, 체크포인트 이후 재생, 반복 재생, 중복·역순·누락 거절과 정수 범위 초과를 확인했습니다. 실제 DB 트랜잭션·브로커 재전송·다중 소비자 경쟁은 검증하지 않았습니다.
+
+## fold와 이력 보관의 경계
+
+[fold](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/fold.html)는 시작 상태에서 입력 순서대로 누적해 최종 상태를 돌려줍니다. [runningFold](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/running-fold.html)는 시작 상태와 중간 결과도 보관하며 누산기를 직접 바꾸지 말라는 계약이 있습니다. 이 예제는 두 함수에 같은 전이 함수를 넘겨 마지막 상태가 같은지 비교했습니다.
+
+State에는 Long 값 두 개만 있으므로 예전 상태를 바꾸지 않고 새 상태를 만들 수 있습니다. `val` 필드에 가변 목록을 넣으면 같은 결론이 성립하지 않습니다. [data class의 copy](https://kotlinlang.org/docs/data-classes.html)는 중첩 객체까지 복사하지 않습니다. 로그에 찍힌 과거 상태가 나중에 바뀌지 않도록 값의 내부 구조도 살펴야 합니다.
+
+마지막 값만 필요한 처리라면 `fold`로 충분합니다. 모든 결과를 담는 `runningFold`는 이벤트 수에 비례해 상태 객체를 보관합니다. 긴 스트림을 한 번에 읽고 이력 전체를 응답에 넣는 설계는 피크 메모리와 응답 크기를 함께 늘립니다. 이 글은 처리 속도 벤치마크를 제시하지 않습니다.
+
+## 체크포인트는 버전도 필요합니다
+
+예제의 checkpoint에는 두 번째 이벤트까지 반영한 값과 순번이 들어 있습니다. 재개할 때 앞의 두 이벤트를 제외했기 때문에 최종 상태가 같았습니다. 순번을 빼고 잔액만 저장하면 어디서 재개할지 결정할 수 없습니다.
+
+실무에서는 전이 규칙이 바뀌는 경우도 있습니다. 과거에는 허용한 상태를 새 규칙이 거절하거나 반올림 기준이 바뀌면 동일 이벤트도 다른 결과를 만들 수 있습니다. 체크포인트에 스트림 식별자, 스키마·계산 규칙 버전과 검증 가능한 기준점을 함께 둘지 검토합니다. 체크포인트를 삭제해 전부 재생하는 절차도 실제 데이터로 검증해야 합니다.
+
+## Spring 저장 계층으로 연결할 때
+
+설명용 입력은 초기값 10과 변화량 `[4,-1,8]`, 계산 결과는 21입니다. HTTP 경로·헤더·상태 코드·응답 필드·DB 저장값은 변경 없음입니다. 새 HTTP API 구현을 제안하는 예제가 아닙니다.
+
+DB에 저장한다면 읽어 온 버전과 현재 버전이 같은지 검사하는 동시성 제어가 추가로 필요합니다. 계산 성공 후 저장 전에 프로세스가 종료되는 경우와 저장 성공 후 확인 응답 전에 종료되는 경우를 나누어 재시도 정책을 정합니다. 순번 검사 함수가 있다고 분산 환경의 exactly-once 처리가 생기는 것은 아닙니다.
+
+이번 주 [새로고침 완료 시점](/blog/posts/flutter-refresh-future-2026-11-23/)도 호출과 완료를 구분했습니다. 상태 재생에서도 계산, 저장, 전달 확인을 다른 관측 지점으로 남겨야 어디까지 성공했는지 설명할 수 있습니다.
+
+## 다음 실험
+
+동일 순번에 다른 내용을 보낸 경우, 체크포인트 계산 버전이 바뀐 경우, 두 소비자가 같은 버전에서 출발한 경우를 각각 재현할 수 있습니다. 오늘 통과한 메모리 검사와 새로 필요한 영속성 검사를 분리해 기록하는 것이 다음 단계입니다.
