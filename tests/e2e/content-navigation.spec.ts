@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /실질금리와 성장주 가치 읽기/ })
+    .getByRole("link", { name: /기준금리가 내 통장에 닿는 시간/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/sunday-market-real-yield-2026-11-29\/$/,
+    /\/blog\/posts\/monday-money-rate-transmission-2026-11-30\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "실질금리와 성장주 가치 읽기",
+    "기준금리가 내 통장에 닿는 시간",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "두 금리 기둥의 차이와 세계 시장의 반도체 및 선박을 표현한 일러스트",
+    "금리 계단 옆에 지갑과 달력 그리고 저축 항아리가 놓인 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /실질금리와 성장주 가치 읽기/,
+      name: /기준금리가 내 통장에 닿는 시간/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 심화: 이벤트 재생의 경계/,
+      name: /Flutter 40강: 뒤로가기와 미저장 변경/,
     }),
   ).toBeVisible();
 });
@@ -111,14 +111,14 @@ test("카테고리와 태그로 공개 글을 탐색할 수 있다", async ({ pa
   await expect(page).toHaveURL(/\/blog\/categories\/Frontend\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Frontend 글");
   await expect(
-    page.getByRole("link", { name: /Flutter 39강: 새로고침 완료 시점/ }),
+    page.getByRole("link", { name: /Flutter 40강: 뒤로가기와 미저장 변경/ }),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "#Flutter", exact: true }).first().click();
   await expect(page).toHaveURL(/\/blog\/tags\/Flutter\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("#Flutter");
   await expect(
-    page.getByRole("link", { name: /Flutter 39강: 새로고침 완료 시점/ }),
+    page.getByRole("link", { name: /Flutter 40강: 뒤로가기와 미저장 변경/ }),
   ).toBeVisible();
 });
 
@@ -150,7 +150,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("학습 글");
   await expect(
     page.getByRole("link", {
-      name: "Flutter 39강: 새로고침 완료 시점",
+      name: "Flutter 40강: 뒤로가기와 미저장 변경",
     }),
   ).toBeVisible();
 
