@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /기준금리가 내 통장에 닿는 시간/ })
+    .getByRole("link", { name: /두 돌 겨울 외출은 짧게/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/monday-money-rate-transmission-2026-11-30\/$/,
+    /\/blog\/posts\/toddler-december-indoor-2026-12-04\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "기준금리가 내 통장에 닿는 시간",
+    "두 돌 겨울 외출은 짧게",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "금리 계단 옆에 지갑과 달력 그리고 저축 항아리가 놓인 일러스트",
+    "겨울 신발과 접은 유모차 그리고 그림책이 실내 놀이 공간 옆에 놓인 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /기준금리가 내 통장에 닿는 시간/,
+      name: /두 돌 겨울 외출은 짧게/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Flutter 40강: 뒤로가기와 미저장 변경/,
+      name: /Kotlin 38강: 두 목록으로 나누기/,
     }),
   ).toBeVisible();
 });
