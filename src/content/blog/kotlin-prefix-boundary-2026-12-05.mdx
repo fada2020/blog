@@ -1,0 +1,85 @@
+---
+title: "Kotlin 39강: 앞부분의 경계 찾기"
+description: "takeWhile과 dropWhile의 첫 실패 지점을 확인하고 filter·partition과 비교합니다."
+publishedAt: 2026-12-05T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "learning"
+heroImage: "../../assets/blog/kotlin-prefix-boundary-2026-12-05/cover.webp"
+heroImageAlt: "순서대로 놓인 블록이 주황색 경계 앞부분과 나머지 두 구간으로 나뉜 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 Kotlin 학습"
+lesson: 39
+---
+
+## 이번 주 개념
+
+`takeWhile`은 처음부터 조건이 참인 구간만 가져옵니다. 중간에서 한 번 거짓이면 뒤에 참인 값이 있어도 다시 수집하지 않습니다. `dropWhile`은 그 앞부분을 버리고 첫 거짓 원소부터 끝까지 남깁니다. 전체를 조건별로 나누었던 [38강 partition](/blog/posts/kotlin-partition-2026-12-04/)과 선택 기준이 다릅니다.
+
+> 검증일: 2026년 12월 5일 KST. [공식 FAQ](https://kotlinlang.org/docs/faq.html)와 [Gradle 등록부](https://plugins.gradle.org/plugin/org.jetbrains.kotlin.jvm)에서 최신 안정판 **2.5.0**, 12월 2일 출시를 확인했습니다. 일반 Iterable 오버로드를 다루며 실험적 unsigned 배열 API를 사용하지 않습니다.
+
+## Java와 Spring에서 옮길 때
+
+Java의 순서 있는 Stream에서 `takeWhile`과 `dropWhile`을 사용하던 개념을 Kotlin List에도 적용할 수 있습니다. 다만 Java Stream의 중간 연산과 달리 여기서 사용하는 Iterable 함수의 결과는 즉시 만들어진 List입니다. 같은 이름만 보고 지연 실행이라고 생각하지 않습니다. [Java Stream 문서](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Stream.html)
+
+| 필요한 결과 | 함수 | 경계 뒤의 참인 값 |
+| --- | --- | --- |
+| 처음 연속된 참 구간 | takeWhile | 제외 |
+| 그 구간을 뺀 나머지 | dropWhile | 포함 |
+| 모든 참 원소 | filter | 포함 |
+| 참·거짓 두 목록 | partition | 각 목록에 분류 |
+
+Spring에서 날짜순 작업을 읽고 마감 이전의 앞부분만 처리한다고 가정해 봅니다. 이때 날짜순이라는 전제가 빠지면 아직 처리할 수 있는 작업이 뒤에 남을 수 있습니다. DB에서 순서를 명시하지 않은 결과를 우연히 정렬된 것처럼 사용하지 않습니다. 컬렉션 함수를 바꾸는 것만으로 SQL의 정렬이나 페이지 일관성이 보장되지는 않습니다.
+
+## 최소 실행 예제
+
+음수가 나오기 전까지를 앞부분으로 정했습니다. 뒤에 있는 3도 양수이지만 첫 경계를 넘었으므로 앞부분에는 들어가지 않습니다.
+
+```kotlin
+fun main() {
+    val input_values = listOf(1, 2, -1, 3)
+    val prefix_values = input_values.takeWhile { it >= 0 }
+    val remaining_values = input_values.dropWhile { it >= 0 }
+    check(prefix_values == listOf(1, 2))
+    check(remaining_values == listOf(-1, 3))
+    check(input_values.filter { it >= 0 } == listOf(1, 2, 3))
+    check(prefix_values + remaining_values == input_values)
+    check(emptyList<Int>().takeWhile { it >= 0 }.isEmpty())
+    check(emptyList<Int>().dropWhile { it >= 0 }.isEmpty())
+    check(listOf(-1, 2).takeWhile { it >= 0 }.isEmpty())
+    check(listOf(-1, 2).dropWhile { it >= 0 } == listOf(-1, 2))
+    check(listOf(1, 2).takeWhile { it >= 0 } == listOf(1, 2))
+    check(listOf(1, 2).dropWhile { it >= 0 }.isEmpty())
+    var predicate_calls = 0
+    input_values.takeWhile { predicate_calls += 1; it >= 0 }
+    check(predicate_calls == 3)
+    println(prefix_values)
+    println(remaining_values)
+}
+```
+
+출력은 `[1, 2]`, `[-1, 3]`입니다. 첫 실패 원소 -1은 `dropWhile` 결과에 포함됩니다. `filter`의 `[1, 2, 3]`과 비교하면 차이가 분명합니다. 예제는 가상의 값만 사용하며 HTTP 요청·응답과 DB 저장은 실행하지 않습니다.
+
+## 조건과 순서를 먼저 고정합니다
+
+[takeWhile API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/take-while.html)는 처음 조건을 만족하는 원소들을 반환합니다. 예제의 조건 평가 횟수는 3입니다. -1에서 멈추므로 마지막 3에 대해서는 조건을 평가하지 않습니다. 모든 행을 검증하거나 감사 로그를 남겨야 하는 코드를 조건 안에 넣으면 일부가 실행되지 않습니다.
+
+[dropWhile API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/drop-while.html)는 처음 조건을 만족하는 구간을 제외합니다. 첫 실패 이후에는 남은 원소를 모두 보존합니다. 음수를 전부 제거하려는 목적이라면 이 함수를 사용하면 안 됩니다.
+
+같은 변경 없는 입력과 같은 순수 조건이라면 두 결과를 이어 붙여 입력을 복원할 수 있습니다. 두 번 호출하는 사이 원본을 수정하거나 현재 시각·외부 상태에 따라 조건이 달라지면 이 관계를 기대할 수 없습니다. 두 목록을 원자적인 스냅샷으로 취급해야 한다면 먼저 입력과 기준 시각을 고정하는 설계를 검토합니다.
+
+## 경계값과 실무 한계
+
+빈 입력은 두 함수 모두 빈 목록을 반환합니다. 첫 원소부터 거짓이면 `takeWhile`은 비고 `dropWhile`은 전체를 남깁니다. 전부 참이면 반대입니다. 조건을 `>= 0`에서 `> 0`으로 바꾸면 0이 경계가 될 수 있으므로 값의 의미를 먼저 정해야 합니다.
+
+결과 목록이 만들어져도 원소 객체를 깊게 복사하지는 않습니다. 대량 조회를 전부 읽은 뒤 앞부분만 고르는 방식은 DB 조회 비용을 줄이지 못합니다. 정렬·조회 범위·페이지 정책을 별도로 정하고 기존 응답 DTO, 상태 코드, 시간 형식과 저장 의미를 유지합니다. 이번 글은 서비스의 계약을 변경하는 예제가 아닙니다.
+
+## 검증 범위와 연습
+
+기존 로컬 캐시의 Kotlin/JVM 2.3.20과 JDK 21로 위 예제의 11개 검사를 실행했습니다. 기준 안정판 2.5.0에서의 실제 실행과 Spring·DB 연동 검증은 수행하지 않았습니다. 공식 API 의미 확인과 로컬 실행 버전을 구분합니다.
+
+1. 입력을 `[1, 0, -1, 3]`으로 바꾸고 조건 `> 0`의 두 결과를 적습니다.
+2. 음수를 모두 제외해야 한다면 왜 `filter`가 필요한지 설명합니다.
+3. 시간순이 아닌 작업 목록에서 마감 기준 앞부분을 고르는 것이 안전한지 판단합니다.
