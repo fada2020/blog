@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /FOMC와 물가 발표의 순서 읽기/ })
+    .getByRole("link", { name: /물가가 둔화해도 비싼 이유/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/sunday-market-event-order-2026-12-06\/$/,
+    /\/blog\/posts\/monday-money-inflation-level-2026-12-07\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "FOMC와 물가 발표의 순서 읽기",
+    "물가가 둔화해도 비싼 이유",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "주간 달력에 원유 선박과 중앙은행과 장바구니가 배치되고 미국과 한국 도시가 연결된 일러스트",
+    "장바구니와 동전 옆에서 높이는 오르고 계단 폭은 낮아지는 물가 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /FOMC와 물가 발표의 순서 읽기/,
+      name: /물가가 둔화해도 비싼 이유/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 39강: 앞부분의 경계 찾기/,
+      name: /Flutter 41강: key와 화면 전환/,
     }),
   ).toBeVisible();
 });
@@ -111,14 +111,14 @@ test("카테고리와 태그로 공개 글을 탐색할 수 있다", async ({ pa
   await expect(page).toHaveURL(/\/blog\/categories\/Frontend\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Frontend 글");
   await expect(
-    page.getByRole("link", { name: /Flutter 40강: 뒤로가기와 미저장 변경/ }),
+    page.getByRole("link", { name: /Flutter 41강: key와 화면 전환/ }),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "#Flutter", exact: true }).first().click();
   await expect(page).toHaveURL(/\/blog\/tags\/Flutter\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("#Flutter");
   await expect(
-    page.getByRole("link", { name: /Flutter 40강: 뒤로가기와 미저장 변경/ }),
+    page.getByRole("link", { name: /Flutter 41강: key와 화면 전환/ }),
   ).toBeVisible();
 });
 
@@ -150,7 +150,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("학습 글");
   await expect(
     page.getByRole("link", {
-      name: "Flutter 40강: 뒤로가기와 미저장 변경",
+      name: "Flutter 41강: key와 화면 전환",
     }),
   ).toBeVisible();
 
