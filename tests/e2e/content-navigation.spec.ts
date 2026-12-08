@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /물가가 둔화해도 비싼 이유/ })
+    .getByRole("link", { name: /이번 주 IT: 업데이트와 도입 경계/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/monday-money-inflation-level-2026-12-07\/$/,
+    /\/blog\/posts\/weekly-it-trends-2026-12-08\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "물가가 둔화해도 비싼 이유",
+    "이번 주 IT: 업데이트와 도입 경계",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "장바구니와 동전 옆에서 높이는 오르고 계단 폭은 낮아지는 물가 일러스트",
+    "보안 시계가 있는 서버와 워크플로 카드, 모바일과 데이터 클라우드 일러스트",
   );
 });
 
@@ -71,7 +71,7 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /물가가 둔화해도 비싼 이유/,
+      name: /이번 주 IT: 업데이트와 도입 경계/,
     }),
   ).toBeVisible();
   await expect(

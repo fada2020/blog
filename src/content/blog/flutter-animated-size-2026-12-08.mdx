@@ -1,0 +1,115 @@
+---
+title: "Flutter 42강: 크기 전환의 제약"
+description: "AnimatedSize로 높이를 바꾸며 자식 크기, 부모 제약과 전환 완료를 나누어 확인합니다."
+publishedAt: 2026-12-08T08:30:00+09:00
+draft: false
+category: "Frontend"
+tags: ["Flutter", "Dart", "Spring Boot", "Animation"]
+kind: "learning"
+heroImage: "../../assets/blog/flutter-animated-size-2026-12-08/cover.webp"
+heroImageAlt: "부모 프레임 안에서 작은 모바일 카드가 높게 펼쳐지는 크기 전환 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 모바일 앱 학습"
+lesson: 42
+---
+
+자식의 높이를 바꿔도 화면에서 차지하는 공간이 반드시 부드럽게 늘어나지는 않습니다. `AnimatedSize`가 크기를 전환하려면 부모가 그 크기 변화를 허용해야 합니다. 이번에는 높이 60과 180 사이를 전환하는 예제로 이 경계를 확인했습니다.
+
+> 검증일: 2026년 12월 8일 KST. 공식 안정 릴리스와 stable 브랜치·태그를 대조한 기준은 Flutter 3.50.2입니다. 설치된 Flutter 3.50.1 / Dart 3.14.0으로 예제를 실행했습니다. 3.50.2 실행 결과나 실제 Android·iOS 기기 검증으로 주장하지 않습니다.
+
+## 자식을 교체하는 것과 공간을 바꾸는 것
+
+[41강의 AnimatedSwitcher](/blog/posts/flutter-switcher-key-2026-12-07/)는 같은 타입과 key인지에 따라 자식 교체를 판단했습니다. `AnimatedSize`에서는 같은 key를 유지한 채 자식의 크기를 바꿉니다. 이전 카드와 새 카드를 각각 남겨 두는 예제와 다르게, 여기서는 현재 자식을 감싼 레이아웃 크기의 변화를 관찰합니다.
+
+Spring MVC의 모델에서 값이 바뀌었다고 HTTP 응답이 애니메이션을 정의하지는 않습니다. 화면의 펼침 여부와 전환 중간 높이는 클라이언트 레이아웃의 책임입니다. 서버가 내려준 데이터가 바뀌는 시점과 화면 전환이 끝나는 시점도 같지 않습니다.
+
+| 조건 | 관찰할 결과 |
+| --- | --- |
+| 높이 변경을 허용하는 부모 | 바깥 크기 보간 |
+| 부모 높이를 200으로 고정 | 바깥 높이는 200 유지 |
+| 전환 중 다시 접기 | 마지막 목표 크기로 수렴 |
+
+## 최소 실행 예제
+
+`flutter create --empty --project-name switcher_lab size_lab`로 만든 프로젝트에서 `lib/main.dart`를 아래처럼 작성합니다. 자체 변수는 snake_case로 쓰고, Flutter API가 정한 메서드 이름은 유지했습니다.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: SizePage()));
+
+class SizePage extends StatefulWidget {
+  const SizePage({super.key});
+  @override
+  State<SizePage> createState() => _SizePageState();
+}
+
+class _SizePageState extends State<SizePage> {
+  bool is_expanded = false;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('크기 전환')),
+    body: Column(children: [
+      Align(
+        alignment: Alignment.topCenter,
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 300),
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            key: const ValueKey('size_card'),
+            width: 240,
+            height: is_expanded ? 180 : 60,
+            child: const ColoredBox(color: Colors.teal),
+          ),
+        ),
+      ),
+      FilledButton(
+        onPressed: () => setState(() => is_expanded = !is_expanded),
+        child: const Text('크기 바꾸기'),
+      ),
+    ]),
+  );
+}
+```
+
+초기 높이는 60이고 버튼을 누르면 목표 높이가 180이 됩니다. `Align`은 부모가 허용하는 범위 안에서 자식이 더 작은 크기를 가질 수 있게 합니다. `Column` 안에서 예제의 카드가 차지하는 높이가 변하면서 아래 버튼 위치도 움직입니다. 외곽 폭은 240으로 고정했으므로 화면 전체 폭이 움직이지는 않습니다.
+
+`alignment`는 전환 도중 자식을 어느 쪽에 맞출지 정합니다. 예제에서는 위쪽을 기준으로 펼칩니다. 예제의 duration은 300ms로 설정했습니다. 연속 입력이나 매 프레임 자식 크기가 바뀌는 경우까지 매번 같은 시간에 완료된다고 단정하지 않습니다.
+
+네트워크 요청·응답·상태 코드·영속 저장값은 변경 없음입니다. `is_expanded`는 State의 메모리에만 있습니다. 화면을 새로 만들면 false로 시작하며 앱 재실행 후 복구를 구현한 예제가 아닙니다.
+
+## 부모가 높이를 고정하면 생기는 일
+
+예제의 `Align` 자리에 높이 200의 `SizedBox`를 놓고 그 아래 `AnimatedSize`를 직접 넣어 비교할 수 있습니다. 부모가 자식에게 높이 200의 tight constraint를 전달하면, 내부에서 높이 60을 요청해도 그 요청이 그대로 채택되지 않습니다. 바깥 높이는 200으로 유지됩니다.
+
+애니메이션 위젯은 부모의 레이아웃 규칙을 무시하는 장치가 아닙니다. 원하는 효과가 나오지 않을 때 duration부터 늘리기보다, 고정 높이·Expanded·최소 높이 같은 제약이 어디에서 전달되는지 먼저 확인합니다. 폭이 좁아 텍스트 줄 수가 바뀌는 카드라면 고정 높이 실습과 다른 크기 변화도 발생합니다.
+
+기본 clipping은 `Clip.hardEdge`입니다. 자식 내용이 전환 영역 밖으로 나가는 순간 잘릴 수 있습니다. 그림자·배지·긴 본문이 들어가는 실제 화면에서는 전환 중 잘림과 읽기 순서를 따로 봐야 합니다. clipping을 끄는 것으로 부모의 제약까지 해제되지는 않습니다.
+
+## 전환 완료와 업무 완료를 연결하지 않습니다
+
+`onEnd`는 크기 애니메이션 완료에 관한 콜백입니다. 결제 성공이나 저장 완료의 근거로 쓰면 안 됩니다. 데이터 저장 완료는 서버 응답과 실제 저장 결과로 판단하고, 애니메이션은 그 결과를 보여주는 표현으로 둡니다. 전환 중 사용자가 다시 누르거나 화면을 벗어날 수도 있습니다.
+
+따라서 화면 테스트에서도 논리 상태와 보이는 중간 크기를 나눴습니다. 버튼을 누른 직후 목표 값은 바뀌었지만, 중간 프레임의 높이는 아직 180에 도달하지 않았습니다. 스크린샷 한 장만으로 목표 상태와 전환 완료를 함께 증명하려 하지 않습니다.
+
+## 실행 결과와 확인하지 않은 범위
+
+로컬 위젯 테스트 3개를 통과했습니다.
+
+1. 초기 높이 60에서 150ms 뒤 중간 높이가 60보다 크고 180보다 작은지 확인하고, 완료 후 180과 다시 접은 뒤 60을 확인했습니다.
+2. 부모 높이를 200으로 고정하면 자식 목표를 바꿔도 외곽 높이가 200인지 확인했습니다.
+3. 펼치는 중 70ms 뒤 다시 접었을 때 마지막 높이 60으로 수렴하고 예외가 없는지 확인했습니다.
+
+`flutter analyze --no-fatal-infos`는 오류·경고 없이 통과했고, Material 호환 import의 폐기 예정 안내 2건이 정보 수준으로 남았습니다. 테스트는 레이아웃 크기를 검증했습니다. 실기기 프레임 속도, 큰 글꼴, 화면 낭독기, 모션 감소 설정과 키보드가 열린 화면은 확인하지 않았습니다. 실제 제품에 넣을 때는 이 범위를 추가로 검증합니다.
+
+## 다음 연습
+
+카드를 고정 높이 대신 두 줄·여섯 줄 텍스트로 바꾸고 폭 240과 320에서 비교합니다. 최종 높이만 확인하지 말고 전환 중 잘림과 아래 버튼의 이동도 봅니다. 버튼 연타를 막을지는 애니메이션 길이보다 업무 동작의 중복 실행 가능성으로 결정합니다.
+
+## 공식 자료
+
+- [Flutter 안정 릴리스](https://docs.flutter.dev/release/release-notes)
+- [Flutter 3.50.2 공식 태그](https://github.com/flutter/flutter/releases/tag/3.50.2)
+- [AnimatedSize API](https://api.flutter.dev/flutter/widgets/AnimatedSize-class.html)
+- [Flutter 레이아웃 제약](https://docs.flutter.dev/ui/layout/constraints)
