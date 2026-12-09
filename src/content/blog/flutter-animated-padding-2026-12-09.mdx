@@ -1,0 +1,104 @@
+---
+title: "Flutter 43강: 여백도 배치 공간이다"
+description: "AnimatedPadding의 안쪽 여백을 바꾸며 부모 크기, 자식 크기와 중간 프레임을 확인합니다."
+publishedAt: 2026-12-09T08:30:00+09:00
+draft: false
+category: "Frontend"
+tags: ["Flutter", "Dart", "Spring Boot", "Animation"]
+kind: "learning"
+heroImage: "../../assets/blog/flutter-animated-padding-2026-12-09/cover.webp"
+heroImageAlt: "모바일 프레임 안쪽 여백이 늘어나며 콘텐츠 공간이 좁아지는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 모바일 앱 학습"
+lesson: 43
+---
+
+버튼 주변을 넓히면 내용이 들어갈 공간은 줄어듭니다. `AnimatedPadding`은 이 안쪽 여백의 변화를 애니메이션으로 보여 줍니다. 그림만 옮기는 효과와 달리 실제 배치에 참여하므로, 고정 크기 카드 안에서는 자식의 크기도 변합니다.
+
+> 검증일: 2026년 12월 9일 KST. 공식 stable 브랜치와 3.50.2 태그가 같은 커밋인 것을 확인했습니다. 기준 안정 버전은 Flutter 3.50.2이며, 실행은 기존 설치된 Flutter 3.50.1 / Dart 3.14.0에서 했습니다. 최신 패치 실행과 실기기 검증은 수행하지 않았습니다. [공식 릴리스](https://github.com/flutter/flutter/releases/tag/3.50.2)
+
+## 크기 전환 다음에는 공간 배분을 봅니다
+
+[42강의 AnimatedSize](/blog/posts/flutter-animated-size-2026-12-08/)에서는 자식 크기 변화가 바깥 공간에 어떻게 반영되는지 봤습니다. 이번에는 바깥 프레임을 280×160으로 고정하고 여백을 8에서 40으로 바꿉니다. 자식은 남은 영역을 채우므로 264×144에서 200×80으로 줄어듭니다.
+
+Spring MVC에서 응답 DTO에 `is_inset` 같은 화면 상태를 넣더라도 서버는 프레임별 좌표를 결정하지 않습니다. 이 예제는 네트워크 호출 없이 클라이언트 State에서 표현만 바꿉니다. 서버 저장 성공과 여백 전환 완료를 연결하지 않습니다.
+
+| 구분 | 이번 예제 |
+| --- | --- |
+| 부모가 정한 영역 | 280×160 유지 |
+| 사방의 안쪽 여백 | 8 → 40 |
+| 자식이 채우는 영역 | 264×144 → 200×80 |
+| 전환 시간·곡선 | 300ms·linear |
+
+`AnimatedPadding`은 padding 값이 달라지면 자동으로 전환합니다. 별도 AnimationController를 직접 관리하지 않는 암시적 애니메이션입니다. 값이 같은 rebuild마다 새 전환이 시작되는 것으로 이해하지 않습니다. [AnimatedPadding API](https://api.flutter.dev/flutter/widgets/AnimatedPadding-class.html)
+
+## 최소 실행 예제
+
+Flutter 프로젝트의 `lib/main.dart`에 아래 코드를 넣습니다. 프로젝트를 새로 만들 경우 `flutter create --empty --project-name padding_lab padding_lab`을 사용할 수 있습니다. 직접 만든 변수는 snake_case를 쓰고 프레임워크가 정한 API 이름은 유지했습니다.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: PaddingPage()));
+
+class PaddingPage extends StatefulWidget {
+  const PaddingPage({super.key});
+  @override
+  State<PaddingPage> createState() => _PaddingPageState();
+}
+
+class _PaddingPageState extends State<PaddingPage> {
+  bool is_inset = false;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('안쪽 여백 전환')),
+    body: Column(children: [
+      SizedBox(
+        key: const ValueKey('frame'),
+        width: 280,
+        height: 160,
+        child: ColoredBox(
+          color: Colors.black12,
+          child: AnimatedPadding(
+            padding: EdgeInsets.all(is_inset ? 40 : 8),
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.linear,
+            child: const ColoredBox(
+              key: ValueKey('card'), color: Colors.teal,
+            ),
+          ),
+        ),
+      ),
+      FilledButton(
+        onPressed: () => setState(() => is_inset = !is_inset),
+        child: const Text('여백 바꾸기'),
+      ),
+    ]),
+  );
+}
+```
+
+초기 자식의 왼쪽 위는 프레임에서 가로·세로 각각 8만큼 떨어집니다. 버튼을 누르고 전환이 끝나면 각각 40만큼 떨어집니다. 여백이 양쪽에서 공간을 사용하므로 폭은 280에서 80을 뺀 200이 됩니다. 프레임 자체는 움직이거나 커지지 않습니다.
+
+코드에 HTTP 요청·응답·상태 코드·영속 저장값 변경은 없음입니다. `is_inset`은 메모리 상태여서 화면을 새로 만들면 false로 시작합니다. 설정 저장이나 재실행 복원은 구현하지 않았습니다.
+
+## 이동 효과와 다른 점
+
+`Transform.translate`로 그림을 옮겼다고 주변 위젯이 차지하는 배치 공간까지 함께 바뀌는 것은 아닙니다. Padding은 부모가 전달한 제약 안에서 자식에게 줄 영역을 조정합니다. Java 서버의 DTO와 데이터베이스 행을 서로 다른 책임으로 나누듯, Flutter에서도 그리기 위치와 레이아웃 영역을 구분합니다. [Flutter 제약 설명](https://docs.flutter.dev/ui/layout/constraints), [Transform API](https://api.flutter.dev/flutter/widgets/Transform-class.html)
+
+실제 카드에 긴 텍스트를 넣으면 폭 감소 때문에 줄 수가 늘어날 수 있습니다. 이번에는 높이를 160으로 고정했으므로 내용이 길어질 때 넘침이 생기는지 별도로 확인해야 합니다. 색상 사각형이 맞았다는 사실이 모든 텍스트 콘텐츠의 적합성을 증명하지는 않습니다.
+
+키보드 높이를 padding에 넣는 응용도 가능하지만, 시스템 inset을 이미 처리하는 부모와 중복 적용하면 콘텐츠가 지나치게 올라갈 수 있습니다. 이번 실습은 고정된 8과 40만 비교합니다. 키보드·SafeArea·화면 회전까지 검증했다고 확대하지 않습니다.
+
+## 중간 프레임과 마지막 목표를 나눠 검증했습니다
+
+기존 SDK에서 위젯 테스트 두 개를 실행했습니다. 첫 번째는 초기 자식 264×144와 위치 8을 확인하고, 전환 시작 프레임을 만든 뒤 150ms 진행해 폭 232와 왼쪽 여백 24를 허용 오차 0.1로 확인합니다. 완료 후에는 자식 200×80, 위치 40, 부모 280×160을 확인했습니다.
+
+두 번째는 여백을 늘리다가 70ms 뒤 다시 줄였습니다. 마지막 입력에 따라 자식 264×144와 위치 8로 돌아오고 예외가 없음을 확인했습니다. 연속 입력을 무조건 막기보다, 최종 상태로 수렴하는지부터 보는 실험입니다.
+
+두 테스트 모두 통과했습니다. `flutter analyze --no-fatal-infos`도 오류·경고 없이 통과했고 Material 호환 import 관련 정보 수준 안내 2건이 남았습니다. 실제 기기 성능, 큰 글꼴, 화면 낭독기, 모션 감소 설정은 테스트하지 않았습니다. 테스트의 통과 범위는 고정 제약 안의 크기·위치와 재지정 동작입니다.
+
+## 다음 연습
+
+사각형 대신 여러 줄 텍스트를 넣고, 폭 280과 220을 비교합니다. 전환 전후 줄 수와 overflow를 함께 기록하세요. 다음으로 `EdgeInsetsDirectional`을 사용해 start·end를 다르게 주고 LTR·RTL에서 배치가 뒤집히는지 확인합니다. 이때 물리적 left·right와 논리적 start·end를 같은 값으로 취급하지 않습니다. [EdgeInsetsDirectional API](https://api.flutter.dev/flutter/painting/EdgeInsetsDirectional-class.html)

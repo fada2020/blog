@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /이번 주 IT: 업데이트와 도입 경계/ })
+    .getByRole("link", { name: /AI agent의 복구 경계/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/weekly-it-trends-2026-12-08\/$/,
+    /\/blog\/posts\/ai-agent-checkpoint-recovery-2026-12-09\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "이번 주 IT: 업데이트와 도입 경계",
+    "AI agent의 복구 경계",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "보안 시계가 있는 서버와 워크플로 카드, 모바일과 데이터 클라우드 일러스트",
+    "파일과 대화로 돌아가는 체크포인트 경로와 외부 클라우드 경계를 나눈 일러스트",
   );
 });
 
@@ -71,7 +71,7 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /이번 주 IT: 업데이트와 도입 경계/,
+      name: /AI agent의 복구 경계/,
     }),
   ).toBeVisible();
   await expect(
@@ -150,7 +150,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("학습 글");
   await expect(
     page.getByRole("link", {
-      name: "Flutter 41강: key와 화면 전환",
+      name: "Flutter 43강: 여백도 배치 공간이다",
     }),
   ).toBeVisible();
 
@@ -158,7 +158,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page).toHaveURL(/\/blog\/kinds\/learning\/page\/2\/$/);
   await expect(
     page.getByRole("link", {
-      name: "Kotlin 31강: associateBy와 중복 키",
+      name: "Flutter 39강: 새로고침 완료 시점",
     }),
   ).toBeVisible();
 });
