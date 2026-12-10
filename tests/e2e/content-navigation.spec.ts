@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /AI agent의 복구 경계/ })
+    .getByRole("link", { name: /화면 뒤의 요청도 확인하기/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/ai-agent-checkpoint-recovery-2026-12-09\/$/,
+    /\/blog\/posts\/page-dependency-access-2026-12-10\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "AI agent의 복구 경계",
+    "화면 뒤의 요청도 확인하기",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "파일과 대화로 돌아가는 체크포인트 경로와 외부 클라우드 경계를 나눈 일러스트",
+    "브라우저 화면에서 갈라진 종속 리소스 세 개 중 하나가 별도 관문에 막힌 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /AI agent의 복구 경계/,
+      name: /화면 뒤의 요청도 확인하기/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Flutter 41강: key와 화면 전환/,
+      name: /Flutter 43강: 여백도 배치 공간이다/,
     }),
   ).toBeVisible();
 });
@@ -150,7 +150,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("학습 글");
   await expect(
     page.getByRole("link", {
-      name: "Flutter 43강: 여백도 배치 공간이다",
+      name: "Kotlin 40강: 중복과 첫 항목",
     }),
   ).toBeVisible();
 

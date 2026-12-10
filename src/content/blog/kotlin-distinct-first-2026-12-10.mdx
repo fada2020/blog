@@ -1,0 +1,97 @@
+---
+title: "Kotlin 40강: 중복과 첫 항목"
+description: "distinctBy가 보존하는 첫 항목과 순서를 확인하고 최신값 선택·DB 중복 방지와 구분합니다."
+publishedAt: 2026-12-10T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "learning"
+heroImage: "../../assets/blog/kotlin-distinct-first-2026-12-10/cover.webp"
+heroImageAlt: "같은 원형 키를 가진 데이터 카드 중 첫 카드와 서로 다른 카드만 남기는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 Kotlin 학습"
+lesson: 40
+---
+
+## 이번 주 개념
+
+`distinctBy { it.key }`는 키가 같을 때 입력에서 먼저 만난 원소를 남깁니다. 최신 시각이나 가장 큰 버전을 고르는 함수는 아닙니다. 같은 두 행도 입력 순서를 뒤집으면 결과가 달라집니다. 중복을 없앤다는 표현에 어떤 행을 보존할지가 빠져 있으면 데이터의 의미가 바뀔 수 있습니다.
+
+> 검증일: 2026년 12월 10일 KST. 공식 릴리스 문서와 Gradle 플러그인 레지스트리에서 최신 안정판 Kotlin 2.5.0을 확인했습니다. 아래 예제는 기존 로컬 Kotlin/JVM 2.3.20과 JDK 21로 실행했습니다. 2.5.0 런타임 실행과 Spring·DB 연동은 수행하지 않았습니다.
+
+## Java와 Spring에서 익숙한 비교
+
+Java Stream의 `distinct()`는 원소의 `equals`와 `hashCode`를 기준으로 중복을 판단합니다. Kotlin의 `distinct()`도 원소의 동등성을 봅니다. 데이터 클래스의 키가 같아도 버전이 다르면 서로 다른 값일 수 있습니다. `distinctBy`는 선택한 키를 기준으로 원소를 남기므로 요구를 더 직접적으로 표현합니다.
+
+| 요구 | 선택 | 주의점 |
+|---|---|---|
+| 값이 같은 원소 제거 | distinct | 동등성 정의 확인 |
+| 키마다 첫 원소 | distinctBy | 입력 순서가 정책 |
+| 키마다 마지막 원소를 맵에 저장 | associateBy | 목록과 반환형도 다름 |
+| 키마다 최대 버전 | 별도 비교 | 동률 처리까지 정의 |
+
+이전 [associateBy와 중복 키](/blog/posts/kotlin-associate-by-duplicate-2026-11-13/)에서 같은 키의 마지막 값이 남는 것을 확인했습니다. 함수를 교체하면 결과 자료형뿐 아니라 보존하는 값도 달라집니다.
+
+## 최소 실행 예제
+
+아래 행은 설명용 합성 데이터입니다. 요청·응답·DB 저장은 없습니다. 작은 정수 버전은 시각이나 실제 서비스 상태를 나타내지 않습니다.
+
+```kotlin
+data class Row(val key: String?, val revision: Int)
+
+fun main() {
+    val rows = listOf(
+        Row("a", 1), Row("b", 1), Row("a", 2)
+    )
+    val first_rows = rows.distinctBy { it.key }
+    check(first_rows == listOf(Row("a", 1), Row("b", 1)))
+    check(rows.associateBy { it.key }["a"] == Row("a", 2))
+    check(rows.distinct().size == 3)
+    check(rows.reversed().distinctBy { it.key } ==
+        listOf(Row("a", 2), Row("b", 1)))
+    check(emptyList<Row>().distinctBy { it.key }.isEmpty())
+
+    val nullable_rows = listOf(Row(null, 1), Row(null, 2))
+    check(nullable_rows.distinctBy { it.key } == listOf(Row(null, 1)))
+    check(first_rows[0] === rows[0])
+    check(rows.size == 3)
+
+    val latest_rows = rows.groupBy { it.key }.values.map { group ->
+        group.maxBy { it.revision }
+    }
+    check(latest_rows == listOf(Row("a", 2), Row("b", 1)))
+    check(first_rows.map { it.key } == listOf("a", "b"))
+    println("10 checks passed")
+}
+```
+
+`a`의 revision 2가 나중에 있어도 `first_rows`에는 revision 1이 남습니다. 키가 `null`인 행도 같은 키로 취급하므로 두 행 중 첫 행만 남습니다. `null`이 서로 다른 미확인 항목이라는 업무 의미라면 먼저 검증하거나 별도 키 정책을 정해야 합니다.
+
+## 순서를 데이터 계약으로 다룹니다
+
+DB에서 읽은 목록을 대상으로 첫 행을 남기려면 조회 정렬이 요구를 만족하는지 확인해야 합니다. 우연히 받은 순서는 최신순의 근거가 아닙니다. 버전 내림차순으로 정렬해 첫 행을 고르더라도 같은 버전이 두 개라면 추가 정렬 기준이 필요합니다.
+
+예제의 `groupBy`와 `maxBy`는 최대 버전 선택을 명시하지만 모든 그룹 목록을 메모리에 보관합니다. 또한 최대 버전이 같으면 먼저 만난 값이 선택됩니다. 동률에서 내용이 다를 수 있다면 그 상황을 오류로 볼지, 추가 순서를 둘지 먼저 정합니다. 큰 입력의 집계 비용은 별도로 측정해야 합니다.
+
+## Java 개발자가 자주 하는 오해
+
+결과 목록이 새로 만들어져도 원소 객체는 깊게 복사하지 않습니다. 예제의 참조 동일성 검사가 그 점을 확인합니다. 가변 원소를 나중에 수정하면 결과에서도 값이 달라질 수 있습니다. 이 예제는 불변 프로퍼티만 사용해 그 문제를 피했습니다.
+
+이 함수는 현재 메모리 목록만 정리합니다. 동시에 들어오는 두 저장 요청을 막거나 DB 유일성 제약을 대신하지 않습니다. 영속 중복 방지는 트랜잭션과 제약, 재시도와 멱등성 정책을 함께 검토해야 합니다. 기존 HTTP 상태 코드와 오류 계약을 임의로 바꾸는 근거로 삼지 않습니다.
+
+## 검증과 연습
+
+실행한 10개 검사는 첫 항목·마지막 항목 차이, 역순, 빈 입력, nullable 키, 원소 참조, 원본 보존, 최대 버전과 결과 순서를 확인합니다. DB 조회 정렬과 동시 저장은 시험하지 않았습니다.
+
+1. `Row("a", 2)`를 맨 앞에 옮기고 결과를 예측합니다.
+2. 같은 키·같은 버전·다른 내용을 가진 두 행의 동률 정책을 적습니다.
+3. nullable 키를 허용하지 않는 요구라면 어디에서 거절할지 정합니다.
+
+## 공식 참고자료
+
+- [Kotlin 안정판 릴리스](https://kotlinlang.org/docs/releases.html)
+- [Gradle Kotlin JVM 2.5.0](https://plugins.gradle.org/plugin/org.jetbrains.kotlin.jvm)
+- [distinctBy의 첫 원소와 순서 계약](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/distinct-by.html)
+- [associateBy의 마지막 값 계약](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/associate-by.html)
+- [Java 21 Stream distinct](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Stream.html#distinct())

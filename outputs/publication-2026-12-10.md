@@ -1,0 +1,15 @@
+# 2026-12-10 Thursday publication
+
+Standing user approval: official research, both tracks, anonymization, generated covers, relevant fixture updates, validation fixes, direct-main commit/push and exact-commit Pages/public verification. No repeat approval required.
+
+Before/after comparison: no same-date articles -> Kotlin40 distinctBy first-wins and a separate worklog retrospective on page/dependency access verification. Add two MDX and two1200x630 WebP covers; update three content E2E fixtures (208->210 six-field search entries, current featured title/route/alt and pagination items). Request/response fields/status/time formats and production persistent values: unchanged. Synthetic in-memory example key a values1,2 -> distinctBy retains1, associateBy retains2. Affected: local Astro and this blog GitHub Pages only. Verify Kotlin example, privacy, unit/build/E2E/diff, desktop1440/mobile390 renders, exact-SHA Pages/public home/posts/covers/search and main parity. Existing graphify-out remains excluded.
+
+Read-only preflight: main refreshed from origin; clean tracked tree; recent chat inspection found no active competing publisher; dated atomic lock acquired. No catch-up publication.
+
+Candidate source (private provenance, not article): daily2026-12-08 section3, allowlist saved versus unverified actual login and missing documentation dependency. Single episode, no merge with unrelated clinical/reporting material. Earlier published retrospective topics checked to avoid duplication. Internal organization, paths, hosts, addresses and accounts removed. Public example is synthetic and does not claim the proposed dependency fix was applied.
+
+Official evidence: Kotlin releases and Gradle registry stable2.5.0 Dec2; distinctBy first-key/encounter-order and associateBy last-value contracts; Java21 Stream distinct; Chrome Network, Spring Security request authorization and Cloudflare Skip docs consulted. Prior runningFold/chunked/windowed topics excluded as already covered. Synthetic Kotlin sample10 checks passed with cached compiler2.3.20/JDK21; no new SDK download or service/API mutation.
+
+Covers: built-in imagegen ivory/navy/teal/coral illustrations, distinct-key selection and browser dependency gates. Original files in /Users/qwer/.codex/generated_images/01a25d40-7a10-74d0-b0d6-a64ef7f79208/exec-7da2b148-5cba-4a89-8085-1ccf222f0f00.png and exec-b68675ae-814b-4a8c-9a40-477e4e713f39.png. Sharp converted to1200x630 WebP; visually inspected.
+
+Validation: unit35/9 files pass, build594 routes and public-output verifier pass, E2E53 pass, diff check pass. New content fixtures update actual current feature/learning/latest list/search210, assertions preserved. Graph AST update complete, existing untracked output excluded. Privacy regex/manual review clear.1440/390 home/posts all200, no horizontal overflow/broken images; screenshots manually reviewed. Initial visual capture waited on below-fold lazy images; capture sets eager loading then verifies decode without changing product. Evidence /private/tmp/blog-1210-{unit,build,e2e,graph}.log, sample/result.txt, visual/results.json and screenshots.
