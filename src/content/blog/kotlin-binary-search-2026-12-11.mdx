@@ -1,0 +1,87 @@
+---
+title: "Kotlin 41강: 검색과 삽입 위치"
+description: "binarySearch의 정렬 전제와 음수 반환값을 Java와 비교하고 중복·범위 경계를 실행합니다."
+publishedAt: 2026-12-11T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "learning"
+heroImage: "../../assets/blog/kotlin-binary-search-2026-12-11/cover.webp"
+heroImageAlt: "정렬된 타일 사이의 빈 삽입 위치와 가운데를 살피는 돋보기 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 Kotlin 학습"
+lesson: 41
+---
+
+## 이번 주 개념
+
+`binarySearch`는 정렬된 목록에서 값을 찾습니다. 찾지 못했을 때의 음수는 모두 같은 실패 코드가 아닙니다. 정렬을 유지하며 넣을 위치를 `-삽입위치 - 1`로 인코딩합니다. `indexOf`의 미발견 값 -1과 같은 방식으로 읽으면 위치 정보를 잃습니다.
+
+> 검증일: 2026년 12월 11일 KST. 공식 릴리스의 최신 안정판은 Kotlin 2.5.0입니다. API 페이지의 버전 선택기는 2.4로 표시되어 릴리스 정보와 표시 시점이 다릅니다. 아래 예제는 캐시된 Kotlin/JVM 2.3.20과 JDK 21로 확인하며 2.5.0 실행·Spring·DB 연동은 검증 범위에 포함하지 않습니다.
+
+## Java와 Spring에서 익숙한 비교
+
+Java의 `Collections.binarySearch`도 정렬과 비교 기준을 전제로 하고 미발견 시 삽입 위치를 음수로 반환합니다. Kotlin에서는 목록 확장 함수로 부릅니다. Spring 저장소가 돌려준 `List`라는 이유만으로 정렬이 보장되지는 않습니다. 조회 정렬과 검색 comparator가 같은 순서를 정의해야 합니다.
+
+| 입력과 검색 | 반환 | 의미 |
+|---|---|---|
+| 10, 30, 50에서 30 | 1 | 인덱스 1에서 발견 |
+| 같은 목록에서 40 | -3 | 인덱스 2에 삽입 가능 |
+| 같은 목록에서 5 | -1 | 맨 앞에 삽입 가능 |
+| 같은 목록에서 60 | -4 | 끝 인덱스 3에 삽입 가능 |
+
+숫자는 모두 설명용 합성 값입니다. 실제 요청·응답·저장값은 없습니다. 이전 [중복과 첫 항목](/blog/posts/kotlin-distinct-first-2026-12-10/)은 첫 원소를 보존했지만, 이진 검색은 같은 값 중 첫 위치를 보장하지 않습니다.
+
+## 최소 실행 예제
+
+```kotlin
+fun main() {
+    val values = listOf(10, 30, 50)
+    check(values.binarySearch(30) == 1)
+    val missing_index = values.binarySearch(40)
+    check(missing_index == -3)
+    check(-missing_index - 1 == 2)
+    val inserted = values.toMutableList()
+    inserted.add(-missing_index - 1, 40)
+    check(inserted == listOf(10, 30, 40, 50))
+    check(values.binarySearch(5) == -1)
+    check(values.binarySearch(60) == -4)
+    check(emptyList<Int>().binarySearch(10) == -1)
+    check(values.binarySearch(30, fromIndex = 0, toIndex = 1) == -2)
+    val repeated = listOf(10, 30, 30, 50)
+    check(repeated.binarySearch(30) in 1..2)
+    val descending = listOf(50, 30, 10)
+    check(descending.binarySearch(30, compareByDescending { it }) == 1)
+    check(values == listOf(10, 30, 50))
+    println("11 checks passed")
+}
+
+```
+
+찾은 인덱스는 그대로 사용하고, 음수일 때만 `-결과 - 1`로 삽입 위치를 복원합니다. 예제는 원본을 복사해 삽입합니다. 검색만으로 원본 목록이 바뀌지는 않습니다.
+
+`toIndex`는 제외 경계입니다. 30이 전체 목록에 있어도 범위를 `[0, 1)`로 제한하면 못 찾고 해당 범위 끝의 삽입 위치 1을 인코딩한 -2가 나옵니다. 범위 밖 원소를 검색했다고 생각하지 않도록 합니다.
+
+## 정렬과 중복이 결과의 의미를 결정합니다
+
+오름차순 목록에 내림차순 comparator를 붙이면 전제를 어깁니다. 정렬되지 않은 입력의 결과는 공식 계약상 정의되지 않으므로 특정 오답을 기대값으로 고정하지 않습니다. 내림차순 예제는 입력과 comparator를 함께 바꿉니다.
+
+중복 30이 있는 경우에는 인덱스 1 또는 2 중 하나라는 점만 검사합니다. 첫 위치·마지막 위치·모든 중복이 필요하다면 별도의 경계 탐색 정책을 설계해야 합니다. 이번 예제의 기대값을 1로만 고정하면 보장되지 않은 동작을 계약으로 만들게 됩니다.
+
+## 서버 코드에 옮기기 전 확인할 것
+
+이미 정렬된 메모리 목록을 반복 조회할 때 후보가 됩니다. 매번 전체 목록을 정렬하거나 DB 전체를 읽어 검색하는 비용은 검색 비교 횟수와 별개입니다. `ArrayList`의 중간 삽입은 뒤 원소 이동도 필요합니다. 이진 검색으로 바꿨다는 이유만으로 전체 요청이 빨라졌다고 보고하지 않습니다.
+
+금액·시각·버전처럼 비교 규칙이 있는 값은 정렬 키를 먼저 고정합니다. 검색 중 다른 작업이 목록을 바꾸는 동시성은 이 예제로 검증하지 않았습니다. DB 인덱스와 유일성 제약, 기존 API의 미발견 응답을 대체하는 기능도 아닙니다.
+
+## 검증과 연습
+
+실습은 발견·중간/앞/뒤 삽입·빈 목록·제외 경계·중복·내림차순·원본 보존 11개 검사를 실행합니다. 실제 DB 정렬과 성능은 별도 확인이 필요합니다. 검색 대상 40을 30으로 바꿨을 때 삽입 분기를 어떻게 막을지, 중복을 허용할지부터 적어 봅니다.
+
+## 공식 참고자료
+
+- [Kotlin 안정판 릴리스](https://kotlinlang.org/releases.html)
+- [binarySearch API와 반환값](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/binary-search.html)
+- [목록 연산과 검색 전제](https://kotlinlang.org/docs/list-operations.html)
+- [Java 21 Collections binarySearch](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Collections.html#binarySearch(java.util.List,T))
