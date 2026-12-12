@@ -9,15 +9,15 @@ test("검색 인덱스는 공개 글의 여섯 필드만 포함한다", async ({
   expect(response.ok()).toBe(true);
 
   const entries = await response.json();
-  expect(entries).toHaveLength(212);
+  expect(entries).toHaveLength(214);
   expect(Object.keys(entries[0]).sort()).toEqual(
     ["category", "description", "href", "publishedAt", "tags", "title"].sort(),
   );
   expect(entries[0].title).toBe(
-    "겨울 외출과 낮잠 사이",
+    "금리 인상과 물가 하락 함께 읽기",
   );
   expect(entries[0].href).toBe(
-    "/blog/posts/toddler-winter-nap-2026-12-11/",
+    "/blog/posts/saturday-market-policy-cpi-2026-12-12/",
   );
   expect(JSON.stringify(entries)).not.toContain("작성 중인 배포 점검 메모");
 });
