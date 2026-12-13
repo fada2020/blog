@@ -1,0 +1,93 @@
+---
+title: "Kotlin 심화: 검색의 같음과 객체의 같음"
+description: "Comparator가 0을 반환하는 조건과 equals를 구분하고 이진 검색·정렬 집합의 설계 경계를 실행합니다."
+publishedAt: 2026-12-13T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "deep-dive"
+heroImage: "../../assets/blog/kotlin-comparator-equality-2026-12-13/cover.webp"
+heroImageAlt: "높이가 같지만 식별 점이 다른 카드와 비교용 돋보기 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+---
+
+## 이번 주에 이 기술이 중요했던 이유
+
+같은 가격인 두 상품이 같은 객체인 것은 아닙니다. 정렬용 비교 함수가 0을 반환하는 조건과 객체의 `equals`가 참인 조건을 나누어야 검색 결과와 중복 제거의 의미를 설명할 수 있습니다. 이번 주의 이진 검색과 집합 연산을 연결하면서 발견한 설계 경계입니다.
+
+> 검증일: 2026년 12월 13일 KST. 공식 릴리스의 최신 안정판은 Kotlin 2.5.0입니다. 실습은 기존 캐시의 Kotlin/JVM 2.3.20과 JDK 21에서 실행했습니다. 최신 컴파일러 실행, Spring·DB 연동과 성능은 검증하지 않았습니다.
+
+이번 주에는 12편이 실제 발행됐습니다. 그중 [중복의 첫 항목](/blog/posts/kotlin-distinct-first-2026-12-10/), [검색과 삽입 위치](/blog/posts/kotlin-binary-search-2026-12-11/), [집합과 중복](/blog/posts/kotlin-set-operations-2026-12-12/)을 연결합니다. 앞선 글의 함수 목록 대신 비교 기준이 만드는 원소의 묶음을 살펴봤습니다.
+
+## 핵심 개념과 내부 동작
+
+가격만 비교하면 A와 B의 가격이 모두 100일 때 비교 결과는 0입니다. 이 비교 기준에서 둘은 같은 위치의 후보입니다. 객체 전체의 동등성은 별도입니다. 아래 data class에서는 생성자 속성인 식별자와 가격이 모두 동등해야 합니다.
+
+| 연산 | 판단 기준 | 합성 입력 A·B의 결과 |
+|---|---|---|
+| 일반 집합 | equals·hashCode | 두 원소 |
+| 가격순 정렬 집합 | comparator | 한 원소 |
+| 가격순 이진 검색 | comparator | 같은 가격 중 하나 |
+
+이진 검색은 중간 원소와 찾는 값을 비교하면서 범위를 줄입니다. 비교 결과가 0이면 해당 인덱스를 반환할 수 있으므로 가격만 같은 다른 식별자가 검색될 수 있습니다. 여러 후보의 첫 위치라는 보장도 없습니다. `contains`처럼 객체 동등성을 사용하는 연산과 결과가 달라도 각자의 기준에서는 설명 가능합니다.
+
+Java의 `TreeSet`도 비교 결과 0을 같은 원소로 취급합니다. 공식 문서는 정렬 기준과 equals가 일치해야 일반 Set 계약을 올바르게 구현한다고 설명합니다. Kotlin/JVM의 정렬 집합을 단순히 순서만 붙인 일반 집합으로 취급하면 중복 의미까지 달라지는 점을 놓칠 수 있습니다.
+
+## 독립 실행 실습
+
+실제 상품·요청·저장값과 무관한 합성 데이터입니다. 아래 코드를 `Example.kt`로 저장하고 설치된 Kotlin/JVM 컴파일러로 컴파일한 뒤 실행합니다. 예를 들어 `kotlinc Example.kt -include-runtime -d example.jar`와 `java -jar example.jar`를 순서대로 실행합니다.
+
+```kotlin
+data class Quote(val item_id: String, val price: Int)
+
+fun main() {
+    val first_quote = Quote("A", 100)
+    val second_quote = Quote("B", 100)
+    val price_order = compareBy<Quote> { it.price }
+    val identity_order = price_order.thenBy { it.item_id }
+    val quotes = listOf(first_quote, second_quote)
+    check(first_quote != second_quote)
+    check(price_order.compare(first_quote, second_quote) == 0)
+    check(quotes.toSet().size == 2)
+    check(quotes.toSortedSet(price_order).size == 1)
+    check(quotes.toSortedSet(identity_order).size == 2)
+    val sorted_quotes = quotes.sortedWith(price_order)
+    val probe = Quote("Z", 100)
+    val found_index = sorted_quotes.binarySearch(probe, price_order)
+    check(found_index in 0..1)
+    check(sorted_quotes[found_index].price == probe.price)
+    check(sorted_quotes[found_index] != probe)
+    check(probe !in sorted_quotes)
+    check(quotes.sortedWith(identity_order)
+        .binarySearch(second_quote, identity_order) == 1)
+    val missing_index = sorted_quotes.binarySearch(Quote("C", 150), price_order)
+    check(missing_index == -3)
+    check(-missing_index - 1 == 2)
+    check(quotes == listOf(first_quote, second_quote))
+    println("13 checks passed")
+}
+```
+
+출력은 `13 checks passed`입니다. 가격이 같은 두 객체, 일반/정렬 집합 크기, 검색에서 comparator상 일치하지만 equals상 다른 원소, 정확한 복합 키 검색, 미발견 삽입 위치와 원본 보존을 확인했습니다. 정렬 전제가 깨진 입력의 우연한 결과는 기대값으로 고정하지 않았습니다.
+
+## 실무 설계 선택지
+
+식별자로 정확히 조회할 목적이면 식별자를 키로 하는 Map이 더 직접적인 표현일 수 있습니다. 가격대에서 후보를 찾을 목적이면 가격 비교 후 범위에 속한 원소를 따로 수집해야 합니다. 가격에 식별자 보조 정렬을 붙이면 순서를 더 세분화할 수 있지만, 식별자만 같은데 가격이 다른 객체까지 같게 만들지는 않습니다.
+
+따라서 `thenBy`를 붙였다는 사실만으로 모든 동등성 문제가 해결됐다고 판단하지 않습니다. 예제는 모든 생성자 속성을 비교 키에 포함해 일치하도록 만들었습니다. 실제 DTO에 속성이 추가되면 그 결정도 다시 검토합니다. 정렬 집합 안의 비교 키를 가변으로 두면 저장 위치의 전제가 깨질 수 있어 불변 스냅샷을 사용합니다.
+
+Spring/JPA에서는 조회의 ORDER BY, 메모리 comparator, 업무상 동일성, DB 유일성 제약을 각각 적습니다. DB 문자열 collation과 JVM 문자열 비교가 같은지도 별도 문제입니다. 이 실습은 DB collation이나 동시 수정 안전성을 증명하지 않습니다. API 미발견 상태 코드나 반환 필드를 변경할 이유도 되지 않습니다.
+
+## 흔한 실패와 연습
+
+검색 결과가 양수라는 이유로 요청 식별자를 찾았다고 보고하는 실수를 피해야 합니다. 먼저 ‘같다’가 식별자 일치인지 가격 일치인지 문장으로 정합니다. 보조 키를 추가했으면 정렬할 때와 검색할 때 같은 comparator를 사용합니다.
+
+연습으로 C·100을 추가해 세 집합의 크기를 예측합니다. 다음으로 A·120을 추가하고 가격+식별자 비교가 업무 식별자 중복 제거와 같은지 설명합니다. 마지막으로 식별자 Map과 가격순 목록을 함께 유지할 때 두 구조의 갱신을 어떻게 일관되게 처리할지 적어 봅니다.
+
+## 공식 참고자료
+
+- [Kotlin 안정판 릴리스](https://kotlinlang.org/docs/releases.html)
+- [Kotlin 정렬과 비교 함수](https://kotlinlang.org/docs/collection-ordering.html)
+- [binarySearch 계약](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/binary-search.html)
+- [Java 21 TreeSet과 equals 일관성](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/TreeSet.html)

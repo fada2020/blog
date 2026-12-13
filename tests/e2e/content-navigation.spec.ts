@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /금리 인상과 물가 하락 함께 읽기/ })
+    .getByRole("link", { name: /미국·한국 자산의 공통 위험 찾기/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/saturday-market-policy-cpi-2026-12-12\/$/,
+    /\/blog\/posts\/sunday-market-shared-risk-2026-12-13\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "금리 인상과 물가 하락 함께 읽기",
+    "미국·한국 자산의 공통 위험 찾기",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "중앙은행 계단과 장바구니 유조선이 미국과 한국 도시 사이에 놓인 일러스트",
+    "주식과 채권 종이와 통화 동전이 같은 바람에 흔들리는 모빌 일러스트",
   );
 });
 
@@ -71,7 +71,7 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /금리 인상과 물가 하락 함께 읽기/,
+      name: /미국·한국 자산의 공통 위험 찾기/,
     }),
   ).toBeVisible();
   await expect(
