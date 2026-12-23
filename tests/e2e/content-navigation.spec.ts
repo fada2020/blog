@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /연 4%와 실제 이자 금액/ })
+    .getByRole("link", { name: /AI agent의 검증 계약/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/monday-money-rate-duration-2026-12-14\/$/,
+    /\/blog\/posts\/ai-agent-verification-contract-2026-12-23\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "연 4%와 실제 이자 금액",
+    "AI agent의 검증 계약",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "달력 칸마다 들어오는 동전과 일 년 내내 놓인 목돈을 비교하는 일러스트",
+    "코드 변경 카드가 검사와 테스트와 승인 문을 차례로 통과하는 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /연 4%와 실제 이자 금액/,
+      name: /AI agent의 검증 계약/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Flutter 44강: 남은 공간에서 정렬하기/,
+      name: /Flutter 45강: 투명도와 입력 차단/,
     }),
   ).toBeVisible();
 });
@@ -111,14 +111,14 @@ test("카테고리와 태그로 공개 글을 탐색할 수 있다", async ({ pa
   await expect(page).toHaveURL(/\/blog\/categories\/Frontend\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Frontend 글");
   await expect(
-    page.getByRole("link", { name: /Flutter 41강: key와 화면 전환/ }),
+    page.getByRole("link", { name: /Flutter 45강: 투명도와 입력 차단/ }),
   ).toBeVisible();
 
   await page.getByRole("link", { name: "#Flutter", exact: true }).first().click();
   await expect(page).toHaveURL(/\/blog\/tags\/Flutter\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("#Flutter");
   await expect(
-    page.getByRole("link", { name: /Flutter 41강: key와 화면 전환/ }),
+    page.getByRole("link", { name: /Flutter 45강: 투명도와 입력 차단/ }),
   ).toBeVisible();
 });
 
