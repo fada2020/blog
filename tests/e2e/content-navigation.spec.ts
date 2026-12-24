@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /AI agent의 검증 계약/ })
+    .getByRole("link", { name: /리팩토링의 두 가지 결과/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/ai-agent-verification-contract-2026-12-23\/$/,
+    /\/blog\/posts\/refactor-http-db-equivalence-2026-12-24\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "AI agent의 검증 계약",
+    "리팩토링의 두 가지 결과",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "코드 변경 카드가 검사와 테스트와 승인 문을 차례로 통과하는 일러스트",
+    "두 구현에서 나온 응답 카드와 저장 상자를 나란히 비교하는 저울 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /AI agent의 검증 계약/,
+      name: /리팩토링의 두 가지 결과/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Flutter 45강: 투명도와 입력 차단/,
+      name: /Kotlin 43강: 타입으로 고르기/,
     }),
   ).toBeVisible();
 });
