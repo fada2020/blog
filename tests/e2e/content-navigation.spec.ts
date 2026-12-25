@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /리팩토링의 두 가지 결과/ })
+    .getByRole("link", { name: /연말 실내 외출의 기준/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/refactor-http-db-equivalence-2026-12-24\/$/,
+    /\/blog\/posts\/toddler-year-end-indoor-2026-12-25\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "리팩토링의 두 가지 결과",
+    "연말 실내 외출의 기준",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "두 구현에서 나온 응답 카드와 저장 상자를 나란히 비교하는 저울 일러스트",
+    "추운 창밖과 대비되는 실내에 작은 장갑과 신발 그림책 큰 블록 시계가 놓인 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /리팩토링의 두 가지 결과/,
+      name: /연말 실내 외출의 기준/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 43강: 타입으로 고르기/,
+      name: /Kotlin 44강: 하나라는 조건/,
     }),
   ).toBeVisible();
 });
