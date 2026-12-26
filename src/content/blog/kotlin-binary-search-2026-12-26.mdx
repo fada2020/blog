@@ -1,0 +1,97 @@
+---
+title: "Kotlin 45강: 이진 탐색의 전제"
+description: "정렬 기준, 음수 반환값과 중복 원소를 Java와 비교하며 binarySearch의 계약을 실행해 봅니다."
+publishedAt: 2026-12-26T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "learning"
+heroImage: "../../assets/blog/kotlin-binary-search-2026-12-26/cover.webp"
+heroImageAlt: "정렬된 블록의 가운데를 돋보기와 좁아지는 괄호로 살펴보는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 Kotlin 학습"
+lesson: 45
+---
+
+## 이번 주 개념
+
+이진 탐색을 쓰기 전에 목록이 어떤 기준으로 정렬되어 있는지 확인해야 합니다. 탐색을 빠르게 바꾸는 한 줄에는 입력의 순서를 유지한다는 책임이 따라옵니다.
+
+> 검증일: 2026년 12월 26일 KST. [공식 릴리스](https://kotlinlang.org/docs/releases.html)와 [Gradle 등록부](https://plugins.gradle.org/plugin/org.jetbrains.kotlin.jvm)를 대조한 최신 안정판은 Kotlin 2.5.0입니다. 2.5.20-Beta1은 제외했습니다. 아래 예제는 기존 Kotlin/JVM 2.3.20과 JDK 21에서 실행했습니다. 2.5.0 실행, Spring·DB 연동 및 성능 벤치마크는 수행하지 않았습니다.
+
+[44강](/blog/posts/kotlin-single-cardinality-2026-12-25/)에서는 결과가 하나라는 조건을 확인했습니다. 이번에는 이미 정렬된 목록에서 위치를 찾습니다. 이 글의 입력은 외부 서비스에서 가져온 실제 자료가 아닌 독립적인 정수 목록입니다.
+
+## Java와 Spring에서는 어떻게 다뤘는가
+
+Java의 `Collections.binarySearch`를 써 봤다면 정렬된 입력과 음수 반환값이라는 구조가 익숙합니다. Kotlin의 목록 확장 함수는 같은 문제를 호출 대상에 붙여 표현합니다. Java에서 쓰던 비교기와 Kotlin의 비교기가 동일한 순서를 뜻하는지 확인하는 과정도 그대로 필요합니다. [Java Collections 문서](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Collections.html#binarySearch(java.util.List,T))
+
+Spring 저장소가 반환한 목록에 정렬이 보장되는지는 별개입니다. SQL에 필요한 정렬이 없거나, 정렬 뒤에 목록을 바꾸었다면 검색 전제를 다시 확인해야 합니다. 이 함수가 DB 인덱스를 사용하거나 쿼리 자체를 최적화하지는 않습니다.
+
+## 반환값을 위치로 해석하기
+
+공식 API에서 찾은 원소는 0 이상의 인덱스, 찾지 못한 원소는 `-삽입위치 - 1`로 표현합니다. 음수는 유효한 목록 인덱스가 아닙니다. 중복 원소가 있으면 어느 일치 항목을 고르는지는 보장되지 않습니다. [Kotlin binarySearch API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/binary-search.html)
+
+| 검색 대상 | 입력 목록 | 결과 해석 |
+| --- | --- | --- |
+| 20 | 10, 20, 30 | 인덱스 1 |
+| 25 | 10, 20, 30 | -3, 삽입 위치 2 |
+| 5 | 10, 20, 30 | -1, 삽입 위치 0 |
+
+같은 `-1`이어도 `indexOf`의 미발견 표현과 이진 탐색의 삽입 위치 부호화는 의미가 다릅니다. 실패를 모두 `-1`로 바꾸면 삽입 위치 정보가 사라집니다. [목록 연산 문서](https://kotlinlang.org/docs/list-operations.html)
+
+## 최소 실행 예제
+
+직접 정의한 이름에는 스네이크 케이스를 사용했습니다. 표준 API 이름은 원래 표기를 유지합니다.
+
+```kotlin
+fun main() {
+    val sorted_values = listOf(10, 20, 30)
+    check(sorted_values.binarySearch(20) == 1)
+    val missing_result = sorted_values.binarySearch(25)
+    check(missing_result == -3)
+    val insertion_index = -missing_result - 1
+    check(insertion_index == 2)
+    val inserted_values = sorted_values.toMutableList()
+    inserted_values.add(insertion_index, 25)
+    check(inserted_values == listOf(10, 20, 25, 30))
+    check(sorted_values.binarySearch(5) == -1)
+    check(sorted_values.binarySearch(40) == -4)
+    check(emptyList<Int>().binarySearch(10) == -1)
+    val duplicates = listOf(10, 20, 20, 30)
+    val found_index = duplicates.binarySearch(20)
+    check(found_index in 1..2)
+    val descending_values = listOf(30, 20, 10)
+    check(descending_values.binarySearch(20, reverseOrder()) == 1)
+    check(sorted_values == listOf(10, 20, 30))
+    println("10 checks passed")
+}
+```
+
+실행 결과는 `10 checks passed`입니다. 삽입 위치 계산은 미발견 음수에만 적용했습니다. 찾은 인덱스에 같은 계산을 적용하면 잘못된 위치가 됩니다. 중복 검사에서는 특정 인덱스를 고정하지 않고 허용 범위를 확인했습니다.
+
+삽입은 복사한 목록에서 했습니다. 원본 목록은 마지막 검사로 유지 여부를 확인합니다. 이 예제는 한 스레드에서만 실행했으므로 다른 스레드가 동시에 목록을 수정하는 안전성까지 증명하지 않습니다.
+
+## Kotlin에서는 무엇이 다른가
+
+확장 함수가 호출을 읽기 좋게 만들지만 정렬 전제를 타입으로 강제하지는 않습니다. 일반 `List<Int>`에는 정렬 여부나 비교기 정보가 담겨 있지 않습니다. 따라서 목록을 만드는 지점과 검색하는 지점이 멀어질수록 그 전제를 문서나 별도 자료 구조로 드러낼 필요가 있습니다.
+
+작은 목록을 한 번 검색한다면 선형 검색이 설계를 단순하게 만들 수 있습니다. 반복 검색 때문에 정렬 비용을 지불할 때는 데이터 갱신 빈도와 저장 형태도 함께 봅니다. 이 글은 특정 크기에서 이진 탐색이 더 빠르다는 측정 결과를 제시하지 않습니다.
+
+## Java 개발자가 자주 하는 오해
+
+내림차순으로 정렬하고 기본 오름차순 검색을 호출하는 조합을 피해야 합니다. 예제에서는 같은 내림차순 기준을 검색에도 전달했습니다. 잘못 정렬된 입력의 반환값을 예상해서 테스트하는 대신, 올바른 입력과 비교 기준을 만들도록 설계합니다.
+
+또한 일치 항목을 찾았다고 유일성이 확인된 것은 아닙니다. 업무 규칙이 중복을 금지한다면 별도 검증이나 DB 제약이 필요합니다. 조회 결과를 HTTP 성공·미발견·중복 오류로 바꾸는 정책도 이 함수 하나로 결정하지 않습니다.
+
+## 연습 문제
+
+1. 0과 35를 검색했을 때 삽입 위치를 손으로 계산하고 확인합니다.
+2. 문자열을 길이순으로 정렬한다면 길이가 같은 문자열의 동등성을 어떻게 해석할지 정합니다.
+3. 같은 목록을 여러 번 검색하는 경우와 매번 갱신하는 경우를 나누어 정렬 책임을 어디에 둘지 적습니다.
+
+## 참고자료
+
+- [Kotlin 목록 연산](https://kotlinlang.org/docs/list-operations.html): 검색과 정렬의 연결.
+- [Kotlin binarySearch](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/binary-search.html): 반환값과 비교 기준.
+- [Kotlin 릴리스](https://kotlinlang.org/docs/releases.html): 검증일 기준 안정판 확인.

@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /연말 실내 외출의 기준/ })
+    .getByRole("link", { name: /연말 시장의 근거 장부/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/toddler-year-end-indoor-2026-12-25\/$/,
+    /\/blog\/posts\/market-evidence-ledger-2026-12-26\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "연말 실내 외출의 기준",
+    "연말 시장의 근거 장부",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "추운 창밖과 대비되는 실내에 작은 장갑과 신발 그림책 큰 블록 시계가 놓인 일러스트",
+    "두 개의 시계와 빈 달력 옆에 멈춘 시장 선과 장부가 놓인 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /연말 실내 외출의 기준/,
+      name: /연말 시장의 근거 장부/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 44강: 하나라는 조건/,
+      name: /Kotlin 45강: 이진 탐색의 전제/,
     }),
   ).toBeVisible();
 });
