@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /연말 시장의 근거 장부/ })
+    .getByRole("link", { name: /환율을 넣어 시장 비교하기/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/market-evidence-ledger-2026-12-26\/$/,
+    /\/blog\/posts\/market-currency-comparison-2026-12-27\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "연말 시장의 근거 장부",
+    "환율을 넣어 시장 비교하기",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "두 개의 시계와 빈 달력 옆에 멈춘 시장 선과 장부가 놓인 일러스트",
+    "두 시장 차트가 놓인 저울 아래 지구와 환전 화살표가 있는 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /연말 시장의 근거 장부/,
+      name: /환율을 넣어 시장 비교하기/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 45강: 이진 탐색의 전제/,
+      name: /중복 구간의 경계 찾기/,
     }),
   ).toBeVisible();
 });

@@ -1,0 +1,11 @@
+# 2026-12-27 Sunday publication
+
+Standing authorization: both Sunday tracks, direct main, exact-SHA Pages/public checks. Main refreshed at97c4aba; no same-date posts. Dated atomic lock acquired. Preexisting graphify-out preserved/excluded. This week more than2 posts actually published; deep-dive eligible.
+
+Before/after: no dated posts -> two MDX posts and two generated1200x630 WebP covers, content-dependent E2E titles/slugs/alt and search226->228. Request/response/storage contract unchanged, search six fields retained. Example duplicate20 in[10,20,20,30] yields[1,3); dollar+2%/FX-1% yields KRW+0.98%. Affects local blog/public Pages. Source/privacy review, executable example, unit/build/E2E/diff,1440/390 visuals before commit; exact-SHA Pages/public home/posts/covers/search after push.
+
+Official sources: Kotlin release/Gradle2.5.0 stable vs2.5.20-Beta1; binarySearch duplicate contract. FRED NASDAQ Dec24; BOK Dec24 PDF newly retrieved (Dec24 values distinguish yesterday Dec23 observations), H15 Dec23/Dec22; SEC international investment risks; EU Dec17 sanctions; EIA Dec8 conditional2027 forecast. Latest full global/sector and geopolitical coverage gaps disclosed; no inferred prices or legal-policy claims. No private worklogs required for Sunday; synthetic examples only.
+
+Image prompts: ivory/navy/teal/coral editorial grain, sorted blocks/two boundary brackets/magnifier; second balance scale/two market charts/globe/exchange arrows. No text/logos/people. Generated with built-in imagegen, cover assets named by post slug.
+
+Final local validation: published Kotlin sample compiled/executed using cached Kotlin2.3.20/JDK21,3234 cases compared to linear oracle; initial compiler launch missing reflect dependency fixed using existing cache, no SDK download. Unit35/build628 routes/public-output/E2E53/git diff --check pass. Six1440/390 home/post screenshots reviewed; overflow/broken images0. Tables/code scroll within containers. Source/date/privacy review completed. Generated originals exec-9e6e1d0b-4832-44dd-9a99-e7bdcf5fedbd.png and exec-26af7ab5-6742-455b-b4ee-67b54941e0e6.png; both saved as1200x630 WebP under article asset directories. AST graph refreshed/excluded. Evidence /tmp/blog-1227-{unit,build,e2e,kotlin,visual,graph}.log and /tmp/blog-1227-visual/results.json.

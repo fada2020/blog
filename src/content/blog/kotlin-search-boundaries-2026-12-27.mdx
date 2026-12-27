@@ -1,0 +1,117 @@
+---
+title: "중복 구간의 경계 찾기"
+description: "Kotlin 이진 탐색을 반열린 구간과 루프 불변식으로 확장하고, 선형 탐색을 기준으로 결과를 검증합니다."
+publishedAt: 2026-12-27T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Algorithms"]
+kind: "deep-dive"
+heroImage: "../../assets/blog/kotlin-search-boundaries-2026-12-27/cover.webp"
+heroImageAlt: "정렬된 블록의 중복 구간을 두 괄호와 돋보기로 표시한 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "주간 기술 심화"
+---
+
+## 이번 주에 이 기술이 중요했던 이유
+
+검색 결과 하나와 검색 결과 전체의 범위는 다른 계약입니다. [이번 주 Kotlin 45강](/blog/posts/kotlin-binary-search-2026-12-26/)에서는 정렬 전제와 미발견 반환값을 배웠습니다. 이번에는 같은 값이 여러 번 나올 때 그 구간을 구하는 독립 예제를 만들었습니다.
+
+> 검증일: 2026년 12월 27일 KST. [공식 릴리스](https://kotlinlang.org/docs/releases.html)와 [Gradle 등록부](https://plugins.gradle.org/plugin/org.jetbrains.kotlin.jvm)를 확인한 최신 안정판은 Kotlin 2.5.0입니다. 등록부의 2.5.20-Beta1은 안정판에서 제외했습니다. 실습은 기존 Kotlin/JVM 2.3.20과 JDK 21에서 컴파일·실행해 `3234 boundary cases passed`를 확인했습니다. 2.5.0 런타임, Spring·DB 연동과 성능 벤치마크는 실행하지 않았습니다.
+
+표준 [binarySearch API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/binary-search.html)는 중복 중 어느 원소를 반환할지 보장하지 않습니다. 따라서 반환 인덱스를 곧바로 첫 위치라고 해석하면 안 됩니다. 여기서는 표준 함수를 수정하지 않고, 원하는 경계를 직접 정의합니다.
+
+## 핵심 개념: 원소가 아닌 틈을 반환합니다
+
+오름차순 배열에서 하한은 대상 이상인 첫 위치, 상한은 대상보다 큰 첫 위치입니다. 그런 원소가 없으면 배열 크기를 반환합니다. 크기 n인 배열의 경계 후보는 0부터 n까지입니다. 마지막 경계 n은 원소 인덱스로 접근할 수 없습니다.
+
+| 입력과 대상 | 하한·상한 | 의미 |
+| --- | --- | --- |
+| 10, 20, 20, 30 / 20 | 1, 3 | 일치 구간 [1, 3) |
+| 같은 배열 / 25 | 3, 3 | 일치 없음, 삽입 경계 3 |
+| 빈 배열 / 20 | 0, 0 | 일치 없음 |
+
+반열린 구간 `[시작, 끝)`은 시작을 포함하고 끝을 제외합니다. 따라서 일치 개수는 상한에서 하한을 뺀 값입니다. 범위에 값이 없을 때 두 경계가 같아지는 점도 자연스럽습니다. 두 값은 Kotlin 표준 API의 음수 미발견 결과와 다른 계약입니다.
+
+## 내부 동작 원리: 확정된 영역을 키웁니다
+
+하한 탐색에서 왼쪽 경계보다 앞의 값은 모두 대상보다 작습니다. 오른쪽 경계부터 뒤의 값은 모두 대상 이상입니다. 그 사이의 미확정 구간만 줄입니다. 가운데 값이 대상보다 작으면 가운데까지 왼쪽 영역에 포함하고, 그렇지 않으면 가운데를 오른쪽 영역에 포함합니다.
+
+상한에서는 왼쪽 영역의 조건을 대상 이하로 바꿉니다. 이 차이가 같은 원소들을 어느 쪽에 포함할지 결정합니다. 반복마다 미확정 구간 길이가 줄고, 두 경계가 만나면 정답입니다. 가운데 계산은 두 큰 인덱스를 바로 더하지 않고 차이의 절반을 더합니다.
+
+Java/Spring 개발자가 저장소 목록을 다룰 때도 핵심은 동일합니다. 정렬 기준을 먼저 고정하고 반환값이 원소인지 경계인지 이름과 계약으로 드러냅니다. 배열이 검색 도중 수정되거나 다른 정렬 기준으로 만들어졌다면 이 논리가 성립하지 않습니다.
+
+## 독립 실행 실습
+
+직접 정의한 이름에는 스네이크 케이스를 사용했습니다. 이 예제는 정수 배열과 오름차순만 지원합니다. 임의 비교기, null, 동시 수정으로 범위를 넓히지 않았습니다.
+
+```kotlin
+fun lower_bound(values: IntArray, target: Int): Int {
+    var left = 0
+    var right = values.size
+    while (left < right) {
+        val middle = left + (right - left) / 2
+        if (values[middle] < target) left = middle + 1
+        else right = middle
+    }
+    return left
+}
+
+fun upper_bound(values: IntArray, target: Int): Int {
+    var left = 0
+    var right = values.size
+    while (left < right) {
+        val middle = left + (right - left) / 2
+        if (values[middle] <= target) left = middle + 1
+        else right = middle
+    }
+    return left
+}
+
+fun main() {
+    val values = intArrayOf(10, 20, 20, 30)
+    check(lower_bound(values, 20) == 1)
+    check(upper_bound(values, 20) == 3)
+    var cases = 0
+    // 정렬된 모든 비감소 배열, 길이 0~6, 값 -2~2
+    fun verify(prefix: List<Int>, remaining: Int) {
+        val sample = prefix.toIntArray()
+        for (target in -3..3) {
+            val expected_lower = sample.indexOfFirst { it >= target }
+                .let { if (it < 0) sample.size else it }
+            val expected_upper = sample.indexOfFirst { it > target }
+                .let { if (it < 0) sample.size else it }
+            check(lower_bound(sample, target) == expected_lower)
+            check(upper_bound(sample, target) == expected_upper)
+            cases++
+        }
+        if (remaining == 0) return
+        for (next in (prefix.lastOrNull() ?: -2)..2) {
+            verify(prefix + next, remaining - 1)
+        }
+    }
+    verify(emptyList(), 6)
+    check(cases == 3234)
+    println("3234 boundary cases passed")
+}
+```
+
+하한과 상한을 같은 알고리즘으로 다시 계산해 정답이라 삼지 않았습니다. 선형으로 첫 조건 만족 위치를 찾는 표준 함수를 기준으로 대조했습니다. 값 다섯 종류로 만들 수 있는 길이 0~6의 비감소 배열 462개에 대상 일곱 개를 적용합니다. 작은 입력의 전수 비교이며 모든 정수와 모든 길이에 대한 형식 증명은 아닙니다.
+
+## 실무 설계 선택지
+
+배열을 이미 가지고 반복 조회한다면 두 경계로 개수와 구간을 구할 수 있습니다. 임의 접근이 일정 비용인 배열에서 각 탐색은 구간을 절반씩 줄입니다. 정렬 비용, 결과 복사 비용과 실제 성능 측정은 별도입니다. 한 번만 조회하는 작은 자료라면 선형 필터가 더 단순할 수 있습니다.
+
+DB에서 필요한 범위를 찾는 문제라면 저장소 조건과 인덱스, 정렬 및 페이지 경계를 먼저 검토합니다. 모든 행을 가져와 메모리에서 정렬하는 방법을 이 예제로 정당화하지 않습니다. Spring 트랜잭션이 메모리 배열의 동시 수정 안전성을 자동으로 제공하지도 않습니다.
+
+## 흔한 실패 사례와 연습
+
+상한을 마지막 일치 원소 인덱스로 착각하면 하나가 더 나옵니다. 마지막 일치 위치가 필요할 때는 먼저 하한보다 상한이 큰지 확인하고 상한에서 1을 뺍니다. 미발견 구간에서는 그 계산이 일치 원소를 가리키지 않습니다.
+
+연습으로 모든 값이 같은 배열과 최솟값·최댓값을 넣고, 정렬 조건을 깨면 무엇이 보장되지 않는지 적어 봅니다. 잘못 정렬한 입력에서 특정 오답을 예상하는 테스트를 만들기보다, 정렬 책임과 입력 계약을 분명히 하는 편이 낫습니다.
+
+## 이번 주 관련 글
+
+- [이진 탐색의 전제](/blog/posts/kotlin-binary-search-2026-12-26/): 표준 반환값과 정렬 기준.
+- [하나라는 조건](/blog/posts/kotlin-single-cardinality-2026-12-25/): 일치 개수와 유일성의 차이.
+- [리팩토링의 두 가지 결과](/blog/posts/refactor-http-db-equivalence-2026-12-24/): 바꾼 구현을 다른 관측으로 확인하는 관점.
