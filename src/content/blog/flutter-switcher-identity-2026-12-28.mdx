@@ -1,0 +1,100 @@
+---
+title: "Flutter 46강: 전환할 자식의 정체성"
+description: "AnimatedSwitcher에서 같은 Text가 전환되지 않는 이유를 타입과 키로 설명하고, 빠른 교체 때 이전 자식이 남는 동작을 검사합니다."
+publishedAt: 2026-12-28T08:30:00+09:00
+draft: false
+category: "Frontend"
+tags: ["Flutter", "Dart", "Animation"]
+kind: "learning"
+heroImage: "../../assets/blog/flutter-switcher-identity-2026-12-28/cover.webp"
+heroImageAlt: "서로 다른 키 태그를 단 두 모바일 카드가 겹치며 전환되는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 모바일 앱 학습"
+lesson: 46
+---
+
+숫자를 바꿨는데 전환 효과가 나오지 않을 수 있습니다. `AnimatedSwitcher`는 새 값이 들어왔다는 사실만으로 자식을 교체하지 않습니다. 같은 위젯 타입과 같은 키라면 기존 자식을 갱신할 수 있기 때문입니다. 이번 실습은 값의 변경과 자식의 교체를 구분합니다.
+
+> 검증일: 2026년 12월 28일 KST. [공식 stable 채널](https://docs.flutter.dev/install/archive)과 Git ref를 대조했으며 stable 브랜치와 [3.50.4 태그](https://github.com/flutter/flutter/releases/tag/3.50.4)가 같은 커밋입니다. 기준 안정판은 Flutter 3.50.4입니다. 예제 실행은 설치된 Flutter 3.50.1 / Dart 3.14.0이며 최신 SDK 실행 결과와 구분합니다.
+
+## Java와 Spring에서는 무엇과 비교할까
+
+Java 객체의 필드가 달라진 것과 객체의 식별자가 달라진 것은 다릅니다. JPA 엔티티의 식별자와 속성 변경을 구분하듯, 화면에서도 무엇을 같은 자식으로 취급할지 정해야 합니다. 다만 Flutter의 Key는 데이터베이스 기본 키나 전역 저장 식별자가 아닙니다. 이 비유는 동일성 판단에만 사용합니다.
+
+[45강](/blog/posts/flutter-opacity-input-2026-12-23/)은 자식을 유지하면서 투명도와 입력을 따로 제어했습니다. 이번에는 이전 자식을 내보내고 새 자식을 들여보내는 전환입니다.
+
+## 같은 Text인가, 교체할 Text인가
+
+[AnimatedSwitcher 공식 계약](https://api.flutter.dev/flutter/widgets/AnimatedSwitcher-class.html)은 타입과 키가 모두 같으면 매개변수만 갱신하고 전환하지 않는다고 설명합니다. Text의 문자열을 `0`에서 `1`로 바꿔도 키가 둘 다 없으면 여기에 해당합니다. 값별 전환이 목적이면 `ValueKey<int>(_count)`처럼 구분할 값을 키에 담습니다.
+
+| 구성 | 같은 타입의 값 변경 결과 |
+| --- | --- |
+| 키 없는 Text | 기존 자식 갱신 |
+| 같은 ValueKey의 Text | 기존 자식 갱신 |
+| 값마다 다른 ValueKey의 Text | 이전 자식과 새 자식 전환 |
+
+매 빌드마다 UniqueKey를 만드는 방식은 데이터가 그대로여도 교체를 유발합니다. 이 예제에서는 카운터 값이 바뀔 때만 교체하려고 ValueKey를 골랐습니다. 로딩·오류·완료 화면이라면 숫자 대신 상태를 구분하는 값을 고려합니다.
+
+## 최소 실행 예제
+
+기존 Flutter 프로젝트의 `lib/main.dart`에 다음 독립 예제를 넣고 `flutter run`으로 실행할 수 있습니다. 업무 코드나 외부 API는 사용하지 않습니다.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: SwitcherDemo()));
+
+class SwitcherDemo extends StatefulWidget {
+  const SwitcherDemo({super.key});
+  @override
+  State<SwitcherDemo> createState() => _SwitcherDemoState();
+}
+
+class _SwitcherDemoState extends State<SwitcherDemo> {
+  int _count = 0;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: Text(
+                '$_count',
+                key: ValueKey<int>(_count),
+                style: const TextStyle(fontSize: 48),
+              ),
+            ),
+            FilledButton(
+              onPressed: () => setState(() => _count += 1),
+              child: const Text('증가'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+```
+
+증가를 누른 직후에는 이전 숫자와 새 숫자가 함께 존재합니다. 300ms가 지나면 이전 숫자가 제거됩니다. 숫자가 바뀌는 동안 글자 폭도 달라질 수 있으므로, 고정 크기가 필요한 UI는 바깥 제약을 따로 설계합니다.
+
+## 전환 중에는 자식이 하나라는 보장이 없습니다
+
+이전 전환이 끝나기 전에 다시 교체하면 내보내는 자식이 여러 개일 수 있습니다. `0 → 1 → 2`를 빠르게 누르면 잠시 세 숫자가 함께 남습니다. 전환 시간은 요청 처리나 업무 작업의 완료 신호가 아닙니다. 비동기 저장의 성공 상태를 애니메이션 완료 시점으로 대신하면 안 됩니다.
+
+[기본 layoutBuilder](https://api.flutter.dev/flutter/widgets/AnimatedSwitcher/defaultLayoutBuilder.html)는 이전 자식들과 현재 자식을 Stack에 놓고 가장 큰 자식에 맞춰 크기를 잡습니다. 따라서 이전 자식이 빠질 때까지 공간을 차지할 수 있습니다. 이것만으로 높이 변화가 부드럽게 보간된다고 기대하지 않습니다.
+
+## 실행해서 확인한 범위
+
+독립 위젯 검사에서 키가 없는 같은 Text는 전환 없이 갱신되는 반례, 위 예제의 전환 중 두 숫자와 완료 후 한 숫자, 빠른 연속 교체 중 세 숫자를 검사했습니다. `flutter test --reporter expanded`의 세 검사가 통과했습니다. `flutter analyze --no-fatal-infos`는 오류·경고 없이 통과했고, Material 호환 import에 관한 정보 수준 안내 2건이 남았습니다. 기존 import 전환은 이번 실습에 포함하지 않았습니다. 테스트는 위젯 트리의 시간별 상태를 확인하며 실제 Android·iOS 화면, 화면 낭독기, 프레임 성능을 검증하지 않습니다.
+
+## 연습과 자주 하는 오해
+
+먼저 ValueKey 한 줄을 지워 전환이 사라지는지 비교합니다. 다음에는 키를 고정 문자열로 바꾸어 같은 결과인지 확인합니다. 마지막으로 전환 시간을 2초로 늘리고 세 번 빠르게 눌러 이전 자식 개수를 관찰합니다. 화면에 하나만 보일 것이라는 가정과 트리에 하나만 존재한다는 가정을 분리해서 기록합니다.
+
+키는 애니메이션을 무조건 켜는 스위치가 아닙니다. 어떤 상태를 같은 화면으로 갱신하고 어떤 상태를 새 화면으로 교체할지 표현하는 설계 요소입니다.

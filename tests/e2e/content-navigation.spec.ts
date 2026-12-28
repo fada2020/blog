@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /환율을 넣어 시장 비교하기/ })
+    .getByRole("link", { name: /연간 지출을 월 예산에 담기/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/market-currency-comparison-2026-12-27\/$/,
+    /\/blog\/posts\/monday-money-annual-expense-2026-12-28\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "환율을 넣어 시장 비교하기",
+    "연간 지출을 월 예산에 담기",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "두 시장 차트가 놓인 저울 아래 지구와 환전 화살표가 있는 일러스트",
+    "연간 달력의 큰 지출을 작은 월별 봉투와 동전으로 나눈 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /환율을 넣어 시장 비교하기/,
+      name: /연간 지출을 월 예산에 담기/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /중복 구간의 경계 찾기/,
+      name: /Flutter 46강: 전환할 자식의 정체성/,
     }),
   ).toBeVisible();
 });
@@ -158,7 +158,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page).toHaveURL(/\/blog\/kinds\/learning\/page\/2\/$/);
   await expect(
     page.getByRole("link", {
-      name: "Flutter 39강: 새로고침 완료 시점",
+      name: "Flutter 42강: 크기 전환의 제약",
     }),
   ).toBeVisible();
 });
