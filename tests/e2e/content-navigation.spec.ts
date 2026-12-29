@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /연간 지출을 월 예산에 담기/ })
+    .getByRole("link", { name: /이번 주 IT: 실행보다 적용 조건/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/monday-money-annual-expense-2026-12-28\/$/,
+    /\/blog\/posts\/weekly-it-trends-2026-12-29\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "연간 지출을 월 예산에 담기",
+    "이번 주 IT: 실행보다 적용 조건",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "연간 달력의 큰 지출을 작은 월별 봉투와 동전으로 나눈 일러스트",
+    "컴파일러 톱니와 양방향 클라우드 화살표, 보안 점검표가 연결된 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /연간 지출을 월 예산에 담기/,
+      name: /이번 주 IT: 실행보다 적용 조건/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Flutter 46강: 전환할 자식의 정체성/,
+      name: /Flutter 47강: 목표 값까지 보간하기/,
     }),
   ).toBeVisible();
 });

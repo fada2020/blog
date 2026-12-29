@@ -1,0 +1,110 @@
+---
+title: "Flutter 47강: 목표 값까지 보간하기"
+description: "TweenAnimationBuilder의 초기 begin과 갱신 end를 구분하고, 전환 중 목표 변경과 child 재사용을 직접 검사합니다."
+publishedAt: 2026-12-29T08:30:00+09:00
+draft: false
+category: "Frontend"
+tags: ["Flutter", "Dart", "Animation"]
+kind: "learning"
+heroImage: "../../assets/blog/flutter-tween-target-2026-12-29/cover.webp"
+heroImageAlt: "모바일 카드의 진행 표시가 목표 지점을 향해 부드럽게 채워지는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 모바일 앱 학습"
+lesson: 47
+---
+
+목표 값은 한 번 바뀌지만 화면에는 그 사이 값들이 필요합니다. 이번에는 `TweenAnimationBuilder`로 진행 표시를 0.25에서 0.75로 움직입니다. 애니메이션 중 다시 누르면 0부터 재시작하는지, 현재 표시 값에서 방향을 바꾸는지도 확인합니다.
+
+> 검증일: 2026년 12월 29일 KST. [SDK archive](https://docs.flutter.dev/install/archive)와 공식 Git ref를 대조했으며 stable과 [3.50.4 태그](https://github.com/flutter/flutter/releases/tag/3.50.4)가 같은 커밋입니다. 기준 안정판은 Flutter 3.50.4입니다. 실행 검사는 설치된 Flutter 3.50.1 / Dart 3.14.0에서 했습니다. 최신 SDK 실행 및 실제 기기 성능 측정과 구분합니다. 기존 프로젝트 호환 예제로 material.dart import를 유지했으며, 분석기는 material_ui import 전환에 관한 informational 경고 2건을 냈습니다. 오류·warning은 없었고 신규 프로젝트의 패키지 구성은 현재 공식 가이드를 먼저 확인해야 합니다.
+
+## Java와 Spring에서 구분했던 상태
+
+서버가 반환한 작업 진행률은 업무 상태입니다. 화면이 그 수치를 향해 움직이는 중간 값은 표시 상태입니다. 예를 들어 응답의 진행률이 75%라고 해서 서버가 26%, 27%를 다시 전송할 필요는 없습니다. 여기서는 네트워크 없이 두 목표 값만 전환합니다. 실제 업로드 완료나 저장 성공 여부를 애니메이션 종료로 판단해서는 안 됩니다.
+
+[46강](/blog/posts/flutter-switcher-identity-2026-12-28/)은 자식의 교체를 다뤘습니다. 이번에는 같은 위젯 상태를 유지하며 숫자를 보간합니다.
+
+| 값 | 맡은 역할 |
+| --- | --- |
+| target_value | 사용자가 선택한 목표 |
+| builder의 value | 현재 화면에 표시할 중간 값 |
+| child | 중간 값에 의존하지 않는 고정 부분 |
+
+## begin은 매번 돌아갈 출발점이 아닙니다
+
+[공식 API](https://api.flutter.dev/flutter/widgets/TweenAnimationBuilder-class.html)에 따르면 첫 생성은 begin에서 end로 움직이고, 새 end를 받으면 현재 애니메이션 값에서 새 목표로 움직입니다. 같은 상태와 키를 유지한다는 전제입니다. 새 키로 상태까지 교체하면 첫 생성 조건이 다시 적용됩니다.
+
+전달한 Tween은 위젯이 소유하고 변경합니다. 필드에 저장해 나중에 begin이나 end를 직접 수정하지 않고, 빌드할 때 새 Tween으로 목표를 전달합니다. 반복되는 builder 안에는 값에 의존하는 표시만 두고 고정 텍스트는 child로 전달했습니다.
+
+## 최소 실행 예제
+
+기존 Flutter 프로젝트의 `lib/main.dart`를 아래 예제로 실행할 수 있습니다. Flutter가 요구하는 override와 API 이름은 유지하고 직접 정의한 상태 이름은 스네이크 표기로 적었습니다.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: Tween_demo()));
+
+class Tween_demo extends StatefulWidget {
+  const Tween_demo({super.key});
+  @override
+  State<Tween_demo> createState() => _Tween_demo_state();
+}
+
+class _Tween_demo_state extends State<Tween_demo> {
+  double target_value = 0.25;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: target_value),
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.linear,
+              child: const Text('진행 상태'),
+              builder: (context, value, child) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(value.toStringAsFixed(2),
+                      key: const ValueKey('value')),
+                  SizedBox(
+                    width: 160,
+                    child: LinearProgressIndicator(value: value),
+                  ),
+                  child!,
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() => target_value =
+                  target_value == 0.25 ? 0.75 : 0.25),
+              child: const Text('목표 전환'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+```
+
+처음에는 0.00에서 0.25로 이동합니다. 정착한 뒤 버튼을 누르면 0.25에서 0.75로 이동합니다. 400ms가 끝나기 전에 다시 누르면 중간 표시 값에서 0.25를 향합니다. 진행 표시의 범위를 벗어나는 입력은 이 예제가 만들지 않으며, 외부 수치를 연결할 때는 유효 범위를 별도로 검증해야 합니다.
+
+## 직접 검사한 결과
+
+동일한 소스를 widget test에 넣고 초기 표시, 첫 목표 정착, 상승 중간 값, 중간 반전의 연속성, 최종 값과 고정 텍스트 개수를 검사했습니다. 선형 곡선이라 정착한 0.25에서 200ms 후 값은 약 0.50입니다. 이 지점에서 목표를 바꾼 첫 프레임이 0으로 튀지 않는지도 확인했습니다.
+
+이 검사는 가상 시간의 위젯 동작입니다. 느린 기기의 프레임 유지, 접근성 설정과 실제 업로드 진행률의 갱신 간격까지 검증한 것은 아닙니다. child 사용도 모든 빌드를 없앤다는 뜻은 아닙니다. 값과 무관한 서브트리를 매 tick 새로 구성하지 않도록 돕는 선택입니다.
+
+## 자주 하는 오해와 연습
+
+`onEnd`를 저장 완료 콜백처럼 사용하면 화면 전환과 업무 성공이 섞입니다. 서버 성공 여부는 별도 상태로 보존합니다. 애니메이션을 매번 처음부터 실행하려고 무조건 UniqueKey를 붙이면 중간 반전의 연속성도 잃습니다.
+
+1. duration을 800ms로 바꾸고 중간 값과 목표 도착 시간을 확인합니다.
+2. 곡선을 easeIn으로 바꾸고 절반 시간의 값이 산술 중간 값과 다른 이유를 설명합니다.
+3. ValueKey를 목표마다 바꾼 버전과 유지한 버전을 비교합니다. 시작 값이 달라지는 조건을 기록합니다.
+4. 실제 업무 상태가 실패여도 표시 애니메이션이 끝날 수 있는 시나리오를 만들고, 성공 메시지의 조건을 분리합니다.

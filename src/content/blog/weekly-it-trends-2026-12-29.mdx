@@ -1,0 +1,63 @@
+---
+title: "이번 주 IT: 실행보다 적용 조건"
+description: "Rust 1.101 안정판, Cloudflare Workers gRPC와 Anthropic OSS Scanner 결과를 적용 조건과 검증 경계로 비교합니다."
+publishedAt: 2026-12-29T08:35:00+09:00
+draft: false
+category: "Tooling"
+tags: ["IT Trends", "Rust", "Cloudflare", "AI", "Security"]
+kind: "trend"
+heroImage: "../../assets/blog/weekly-it-trends-2026-12-29/cover.webp"
+heroImageAlt: "컴파일러 톱니와 양방향 클라우드 화살표, 보안 점검표가 연결된 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+---
+
+버전이 나왔다는 사실과 우리 서비스에 적용할 수 있다는 판단 사이에는 확인할 조건이 있습니다. 이번에는 컴파일 설정, 통신 경계와 AI 보고서의 처리 능력을 함께 봤습니다. Java/Spring 개발자에게도 네이티브 도구의 빌드, gRPC 클라이언트와 의존 라이브러리의 수정 흐름은 운영의 일부입니다.
+
+> 공식 자료 확인: 2026년 12월 29일 KST. 선정 기간은 12월 22~29일입니다. 제품 설치, 유료 API 호출, 클라우드 배포와 성능 벤치마크는 수행하지 않았습니다. 안정판·제품 기능·운영 결과 보고를 구분합니다.
+
+| 발표 | 날짜·상태 | 먼저 확인할 조건 |
+| --- | --- | --- |
+| Rust 1.101.0 | 12월 24일 stable | CI profile과 디버그 정보 |
+| Workers gRPC | 12월 23일 기능 발표 | 변환 경계와 스트리밍 |
+| OSS Scanner 결과 | 12월 22일 운영 보고 | 심각도 재검토와 수정 수용량 |
+
+직전 동향 글의 Node.js·Mistral·Android·AWS를 연속 선정하지 않았습니다. 전체 후보에서는 AI·언어·프레임워크·인프라·데이터·브라우저·정책을 먼저 확인했고, 기간과 공식 상태를 통과한 세 소식으로 좁혔습니다.
+
+## Rust: 같은 build 명령에도 설정 맥락이 있습니다
+
+Rust 1.101.0은 안정판입니다. Cargo의 `build.profile`과 `install.profile`로 기본 profile을 지정할 수 있습니다. 함수별 `optimize(size)`, `optimize(speed)`, `optimize(none)`도 안정화했습니다. 최적화 지시는 보장이 아니라 힌트이며 최적화가 꺼진 빌드에는 효과가 없습니다. [Rust 공식 발표](https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/)
+
+Spring 팀에서 프로파일이라는 말을 듣고 런타임의 설정 집합만 떠올릴 수 있습니다. 여기서는 컴파일 산출물에 영향을 주는 Cargo 설정입니다. 운영체제, toolchain 버전과 실제 profile을 CI 기록에 함께 남겨야 같은 실행 파일을 재현하기 좋습니다. 성능이 개선됐다고 판단하려면 동일 조건에서 측정해야 합니다. 릴리스 공지만으로 CPU나 메모리 절감 수치를 약속하지 않습니다.
+
+확인 순서는 현재 빌드 명령, 저장소와 실행 환경의 Cargo 설정, 디버거에 필요한 정보, 배포 산출물 순입니다. 별도 네이티브 도구가 없는 Java 서비스라면 이 소식 때문에 도입할 필요는 없습니다.
+
+## Cloudflare: gRPC 경계를 fetch 처리기로 옮깁니다
+
+12월 23일 발표는 Workers에서 gRPC API를 구현하고 기존 서버를 호출하며 양방향으로 스트리밍할 수 있다고 설명합니다. 네 가지 gRPC 메서드 유형을 지원합니다. Worker는 gRPC-Web을 Fetch API로 처리하고 플랫폼이 native gRPC와 변환합니다. native 요청을 받는 경우 zone의 gRPC 설정이 필요합니다. [공식 changelog](https://developers.cloudflare.com/changelog/post/2026-12-23-grpc-on-workers/)
+
+기존 Spring gRPC 메서드의 일부만 경계 계층으로 옮기는 시나리오를 생각할 수 있습니다. 하지만 HTTP 200만 확인해서 호환성 검증을 끝내면 부족합니다. protobuf 스키마, metadata, deadline, 취소, 응답 trailer와 장시간 연결을 별도 체크리스트로 둡니다. 이 목록은 팀이 수행할 검증 제안이며 이번 발표가 모든 항목의 동일 동작을 보증한다는 뜻은 아닙니다.
+
+양방향 통신은 클라이언트가 입력을 모두 끝낸 뒤 응답을 받는 테스트만으로 확인하기 어렵습니다. 첫 응답을 받은 다음 다음 메시지를 보내는 시나리오와 연결 중단 시 자원 정리를 함께 검사할 수 있습니다. 적용 전에는 플랜별 한도와 과금도 현재 문서에서 따로 확인해야 합니다. 이번 글에서는 가격을 확정하지 않았습니다.
+
+## Anthropic: 발견 수와 수정 완료 수를 분리합니다
+
+12월 22일 운영 결과는 594개 참여 프로젝트와 OSS Scanner가 보고한 문제 중 21,337건의 수정을 소개했습니다. 12월 15일 기준 보고 수는 85,077건이며, 이 수를 모두 검증된 취약점이나 배포 완료 건수로 읽으면 안 됩니다. 새 기능에는 GitHub Security Advisory를 통한 보고가 포함됩니다. [공식 결과 보고](https://www.anthropic.com/research/oss-scanner-dec-2026)
+
+이것은 새 안정 모델 출시가 아니라 서비스 운영 결과입니다. 모델의 심각도와 유지관리자의 판단이 다를 수 있고 수정에는 사람이 개입합니다. Java 의존성 관리에서도 보고 접수, 실제 영향 판단, 패치 리뷰, 회귀 검사와 런타임 교체를 다른 상태로 관리할 이유가 있습니다. 알림이 많아질수록 팀의 수정 처리량이 병목이 될 수 있다는 관점으로 읽었습니다.
+
+새 AI 도구를 비교할 때 성공적으로 실행한 작업 수만 보지 않고, 검토 대기 건수와 수용 가능한 패치 비율도 함께 측정해 볼 수 있습니다. 이번 글은 다른 벤더보다 낫다는 순위나 모든 프로젝트에 동일한 정확도가 나온다는 결론을 내리지 않습니다.
+
+## 화제성 후보를 넣지 않은 이유
+
+- [OpenAI 보안 발표 목록](https://openai.com/news/security/?display=list)과 [Bedrock 문서 이력](https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-ug-doc-history.html): 전문 모델 접근은 일반 사용자 이용과 다릅니다. 신규 모델 자체의 12월 21일 발표와 최근 채널 확대를 구분했고 이번 편에서는 다른 운영 보고를 골랐습니다.
+- [Google 보안 감독 연구](https://deepmind.google/blog/bringing-real-time-security-oversight-to-ai-agents/): 12월 21일 발표로 이번 기간 밖입니다. 점진 배포를 모든 사용자 정식 제공으로 쓰지 않았습니다.
+- [Grok 공식 소식](https://spacexsi.com/news): Grok 4.8 학습·출시 예고가 화제지만 이번 확인에서 공식 일반 출시 상태를 확정하지 못했습니다. 예고를 stable로 취급하지 않았습니다.
+- [Meta 소식](https://about.fb.com/news/2026/12/meet-muse-your-personal-ai-agent-now-in-the-eu/): Muse EU 확대는 12월 7일 발표여서 기간 밖입니다.
+- [Mistral 공식 목록](https://mistral.ai/news/): 12월 22일 Discovery 연구를 확인했지만 직전 선정 생태계이고 일반 개발 운영보다 과학 연구 중심이라 제외했습니다.
+- [Z.ai 공식 GLM-5.4 모델 카드](https://huggingface.co/zai-org/GLM-5.4): 가중치와 배포 도구를 확인했습니다. 공개 가중치의 라이선스와 실제 운영 용량 검토가 더 필요해 가격·성능 우승 주장은 넣지 않았습니다. DeepSeek 배포 채널 변화도 후보로 봤으나 공식 기간·상태 교차 확인을 끝내지 못해 채택하지 않았습니다.
+- [Kubernetes 1.38](https://kubernetes.io/blog/2026/12/16/kubernetes-v1-38-release/), [PostgreSQL 패치 일정 변경](https://www.postgresql.org/about/news/changes-to-the-postgresql-minor-release-schedule-3482/), [Firefox 162](https://www.firefox.com/en-US/firefox/162.0/releasenotes/), [Spring Tools](https://spring.io/blog/2026/12/09/spring-tools-5-5-0-released/): 공식 발표가 기간 밖입니다. Node.js의 최근 Alpha도 안정판으로 선정하지 않았습니다.
+
+## 팀에서 남길 작은 근거 장부
+
+각 도입 후보에 확인 날짜, 실제 버전 또는 서비스 제공 상태, 되돌릴 방법과 아직 하지 않은 검증을 적습니다. Rust는 산출물 재현성, gRPC는 클라이언트 계약, AI 보고서는 사람이 처리할 수정 흐름을 첫 실험으로 정했습니다. 발표일과 적용 완료일을 분리하면 연말의 짧은 공지도 과장 없이 판단할 수 있습니다.
