@@ -1,0 +1,93 @@
+---
+title: "AI agent: 완료 작업당 비용"
+description: "Astra·Claude 5.6·Helium과 새 후보를 비교하고, 재시도와 검토 시간을 포함한 작업당 비용으로 모델 전환 기준을 만듭니다."
+publishedAt: 2026-12-30T08:35:00+09:00
+draft: false
+category: "Tooling"
+tags: ["AI", "Agent", "Evaluation", "Cost"]
+kind: "trend"
+heroImage: "../../assets/blog/ai-agent-cost-routing-2026-12-30/cover.webp"
+heroImageAlt: "여러 모델 경로의 시간과 비용을 완료된 작업 점검표로 모으는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+---
+
+싼 모델을 여러 번 다시 실행하면 더 비싼 선택이 될 수 있습니다. 반대로 모든 과제를 가장 큰 모델에 맡길 필요도 없습니다. 이번에는 공식 최신 모델 자료와 독립 평가를 먼저 확인하고, Spring Boot 팀에서 사용할 **검토를 통과한 작업당 비용**을 계산해 봤습니다.
+
+> 확인일: 2026년 12월 30일 KST. 최신 공개 자료를 비교한 글이며 동일 과제를 여러 상용 agent에 실행한 실측 순위가 아닙니다. 유료 API 호출은 하지 않았습니다. 아래 계산 예제는 가상 비용입니다. 모델명, 생각 강도와 실행 도구를 구분하며 preview는 안정 제공 제품으로 추천하지 않습니다.
+
+## 모델과 실행 도구를 함께 적습니다
+
+Codex·Claude Code·Gemini CLI는 파일과 도구를 다루는 실행 환경이고 Astra·Opus·Helium은 모델입니다. 모델만 바꾸어도 도구 권한, 대화 길이, 재시도 정책이 다르면 결과가 달라질 수 있습니다. [지난 검증 계약 글](/blog/posts/ai-agent-verification-contract-2026-12-23/)에서는 완료 증거를 맞췄습니다. 이번에는 그 증거를 얻기까지 든 시간과 비용을 합칩니다.
+
+| 공개 후보 | 공식 자료에서 확인한 점 | 팀에서 측정할 질문 |
+| --- | --- | --- |
+| GPT-6.3 Astra | Codex·API 제공과 persistent mode | 장시간 작업의 추가 시도가 실제 완료로 이어지는가 |
+| Opus·Sonnet 5.6 | 코드·분석·설계 개선과 기존 단가 유지 | 검토 시간과 반려가 줄어드는가 |
+| Gemini Helium | 빠른 반복 작업과 API 제공 | 작은 수정에서 재시도를 포함해 경제적인가 |
+| Kimi K3.2 Flash | 12월 22일 공식 연구 목록 등장 | 같은 도구 조건에서 비교할 수 있는가 |
+
+OpenAI는 Astra의 persistent mode를 Codex와 Responses API에서 소개합니다. 토큰 단가는 입력 100만 개당 8달러, 캐시 입력 0.40달러, 출력 40달러로 안내합니다. 장시간 작업 모드가 있다는 사실이 무제한 시간·비용을 허용해야 한다는 뜻은 아닙니다. 팀은 작업 예산과 중단 조건을 먼저 정할 수 있습니다. [Astra 공식 소개](https://openai.com/index/introducing-gpt-6-3-astra/)
+
+Anthropic의 12월 21일 발표는 Opus 5.6과 Sonnet 5.6을 공개하며 각각 전작과 토큰 단가가 같다고 설명합니다. 코딩·분석·설계 개선 주장은 공급자의 평가입니다. ‘단가 유지’와 ‘한 작업의 총비용 유지’는 구분해야 합니다. 더 많은 문서를 읽거나 출력이 길어지면 같은 단가에서도 총액이 바뀔 수 있습니다. [Claude 공식 발표](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6)
+
+Google의 Helium 소개는 12월 18일 발표됐고 23일 제한 접근 기능 내용을 추가했습니다. 일반 Helium은 입력 100만 토큰당 1.50달러, 출력 7.50달러이며 Gemini API 등을 통한 제공을 안내합니다. 내부 코딩 실험에서의 개선을 전체 저장소에 그대로 적용하지 않습니다. 제한 프로그램을 일반 API와 같은 접근 조건으로 읽지도 않습니다. [Helium 공식 소개](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/)
+
+## 독립 평가의 비용도 내 서비스 견적은 아닙니다
+
+Artificial Analysis는 지능 지표뿐 아니라 작업당 비용·시간·첫 응답 지연을 따로 제공합니다. 이번 조회에서 Opus 5.6 Max의 지능 지표는 65, Astra Max는 61, Helium Xhigh는 55로 표시됐습니다. 이는 해당 평가 설정의 스냅샷이며 Spring 코드 수정 성공률이나 전체 agent 제품의 순위가 아닙니다. 모델 설정과 과제 집합을 함께 보아야 합니다. [독립 평가와 방법 안내](https://artificialanalysis.ai/leaderboards/models)
+
+리더보드에서는 Kimi K3.2 Flash와 MiniMax-M4도 새 후보로 확인했습니다. [Moonshot 공식 홈페이지](https://www.moonshot.ai/)의 연구 목록에 Kimi K3.2 Flash가 12월 22일자로 올라 있어 후보에 포함했습니다. 이번 조사에서는 같은 harness의 팀 과제 실행 결과를 확보하지 못했습니다. MiniMax는 공식 배포·과금 조건을 충분히 교차 확인하지 못해 본문 비용 비교에 숫자를 넣지 않았습니다.
+
+## 완료 작업당 비용을 계산합니다
+
+아래는 전부 가상의 기록입니다. API·도구 실행·검토 시간을 분리하고 실패한 시도의 비용도 포함합니다. 사람 시간은 예시로 분당 1달러로 환산했습니다. 실제 급여나 청구 단가를 뜻하지 않습니다.
+
+| 실험 묶음 | 전체 시도 비용·검토 | 검토 통과 작업 |
+| --- | --- | --- |
+| 작은 모델 A | API 1 + 도구 1 + 검토 6 = 8달러 | 2개 |
+| 큰 모델 B | API 3 + 도구 1 + 검토 2 = 6달러 | 2개 |
+
+A는 완료 작업당 4달러, B는 3달러입니다. 이는 큰 모델이 항상 경제적이라는 결론이 아니라 검토 시간이 결론을 바꿀 수 있다는 산술 예시입니다. 성공이 0이면 비용을 0으로 기록하지 않습니다. 완료 작업당 비용을 산출할 수 없다고 표시하고 총 지출은 남깁니다.
+
+다음 Python 예제는 외부 호출 없이 이 집계만 실행합니다. 제품의 API 스키마나 실제 청구 결과가 아닙니다.
+
+```python
+def completed_cost(api_cost, tool_cost, review_minutes,
+                   review_rate, accepted_tasks):
+    if min(api_cost, tool_cost, review_minutes,
+           review_rate, accepted_tasks) < 0:
+        raise ValueError("negative input")
+    total_cost = api_cost + tool_cost + review_minutes * review_rate
+    unit_cost = (total_cost / accepted_tasks
+                 if accepted_tasks else None)
+    return total_cost, unit_cost
+
+assert completed_cost(1, 1, 6, 1, 2) == (8, 4)
+assert completed_cost(3, 1, 2, 1, 2) == (6, 3)
+assert completed_cost(1, 1, 6, 1, 0) == (8, None)
+```
+
+동일 작업을 네 번 시도해 한 번 통과했다면 완료 작업은 하나입니다. 네 시도의 토큰·도구 비용과 사람이 실패 결과를 확인한 시간까지 더합니다. 캐시 할인·batch·구독 한도·추론 출력 과금은 제품마다 다를 수 있으므로 실제 청구 기록을 기준으로 집계해야 합니다.
+
+## Spring 팀의 전환 기준을 작게 시작합니다
+
+첫 실험은 API DTO 변경 없는 서비스 계층 수정으로 제한합니다. 같은 시작 커밋과 JDK, 회귀 테스트를 사용해 ‘오류가 나면 무조건 큰 모델’ 대신 실패 원인을 분류합니다. 환경 설정 오류면 환경을 고치고, 요구사항이 모호하면 명세를 보완합니다. 모델이 해결하지 못한 분석 문제에 대해서만 다른 모델의 효용을 비교합니다.
+
+작업 예산은 예를 들어 두 번의 패치 시도 또는 15분으로 정할 수 있습니다. 이 수치는 제품의 공식 한도가 아니라 팀 실험의 제안입니다. 한도를 넘으면 현 diff와 실패 로그를 보존하고 멈춥니다. DB 변경이나 배포 권한을 추가해 성공률을 높이는 방식은 비교 조건 자체를 바꿉니다.
+
+```csv
+experiment_id,task_id,model_id,effort,harness_version,attempts,api_cost,tool_cost,review_minutes,accepted
+```
+
+실행 순서를 섞고 이전 도구의 답을 다음 도구에 넘기지 않습니다. 작은 표본으로 유의미한 우열을 확정하지 않고, 반복 실패 유형과 총비용을 보고 다음 실험을 정합니다. 비용이 낮아도 계약 변경이나 검증 삭제가 있으면 accepted는 false입니다. 이번 글에서 실행한 것은 집계 산술 검사이며 이 모델 비교 실험은 아직 수행하지 않았습니다.
+
+## 화제성 후보와 제외 이유
+
+- **Grok/xAI**: 공식 뉴스와 API 기록을 확인했습니다. 12월 14일 급격한 사용량 증가 시 `429 slow_down` 조건이 있어 재시도 비용 관점의 확인 항목으로 남깁니다. 검색에 등장한 Grok 4.8 주장은 확인한 공식 최신 목록의 4.7과 맞지 않아 새 안정판으로 다루지 않았습니다. [공식 API 기록](https://docs.grok.com/developers/release-notes), [공식 뉴스](https://x.ai/news)
+- **Mistral**: Mistral 5 Nano·Flash는 12월 17일 Public Preview입니다. Workflows GA와 모델 preview를 구분했고 안정 모델 비교표에서 제외했습니다. [공식 릴리스 노트](https://docs.mistral.ai/resources/release-notes)
+- **DeepSeek**: 12월 25일 Search API 이미지 검색 확대를 확인했습니다. 12월 14일 Flash 갱신의 코딩 평가는 Claude Code harness 조건을 명시합니다. 검색 기능 확대를 새 코딩 모델의 동일 조건 우위로 읽지 않았습니다. [공식 변경 기록](https://api-docs.deepseek.com/updates/)
+- **Meta**: 공식 연구 목록의 온디바이스 Muse Glimmer를 확인했습니다. 로컬 실행의 하드웨어·라이선스·처리량을 포함한 동일 비용 측정을 확보하지 못해 API 비용 표에서 제외했습니다. [공식 연구 목록](https://ai.meta.com/results/)
+- **Z.ai·MiniMax**: 독립 평가 및 배포 채널 후보에서 확인했으나 이번 조사에서 최신 공식 제공 조건과 동일 과제 근거를 충분히 교차 검증하지 못했습니다. 수치 추천을 보류합니다. 최신 후보를 모두 빠짐없이 검증했다는 뜻은 아닙니다.
+
+모델 전환의 목표는 비싼 모델을 피하는 것이 아니라 제한된 예산으로 검토 가능한 작업을 끝내는 것입니다. 다음 비교에서는 단가보다 실패 유형, 완료 작업 수와 검토 시간을 먼저 채우면 선택 근거가 분명해집니다.

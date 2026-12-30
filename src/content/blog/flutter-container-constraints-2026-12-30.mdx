@@ -1,0 +1,110 @@
+---
+title: "Flutter 48강: 속성 전환과 부모 제약"
+description: "AnimatedContainer의 크기·색·모서리 전환을 검사하고, 자식 내용 변경과 부모의 배치 제약을 구분합니다."
+publishedAt: 2026-12-30T08:30:00+09:00
+draft: false
+category: "Frontend"
+tags: ["Flutter", "Dart", "Animation"]
+kind: "learning"
+heroImage: "../../assets/blog/flutter-container-constraints-2026-12-30/cover.webp"
+heroImageAlt: "고정된 모바일 화면 제약 안에서 사각 카드의 크기와 모서리가 바뀌는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 모바일 앱 학습"
+lesson: 48
+---
+
+카드가 선택되면 너비와 색을 함께 바꿀 수 있습니다. 다만 목표 너비, 실제 배치 너비와 자식 텍스트의 변경 시점은 같은 문제가 아닙니다. 이번에는 `AnimatedContainer` 하나로 세 가지를 나누어 확인했습니다.
+
+> 검증일: 2026년 12월 30일 KST. 기준 안정판은 Flutter 3.50.4입니다. [공식 SDK archive](https://docs.flutter.dev/install/archive)와 [3.50.4 Git 태그](https://github.com/flutter/flutter/releases/tag/3.50.4)를 확인했고 stable 브랜치와 태그가 같은 커밋을 가리킵니다. 예제 실행은 설치된 Flutter 3.50.1 / Dart 3.14.0에서 했습니다. 최신 SDK 및 실제 기기 프레임 성능 검증과 구분합니다. 기존 프로젝트와 호환되는 material.dart import를 사용했으며 분석기는 material_ui import 전환에 관한 informational 안내 2건을 냈습니다. 오류·warning은 없었지만 안내 때문에 analyze 종료 코드는 1입니다.
+
+## Java/Spring에서 가져올 비교
+
+DTO의 상태를 변경해 응답하면 서버는 새 값을 전달합니다. 클라이언트에서 직전 값과 새 값을 어떻게 이어 보여줄지는 별도의 표시 정책입니다. `expanded`는 선택 상태이고 카드 너비는 그 상태를 표현하는 한 속성입니다. 전환의 종료를 서버 저장 성공으로 사용하지 않습니다.
+
+[47강](/blog/posts/flutter-tween-target-2026-12-29/)에서는 숫자 보간을 builder로 직접 표시했습니다. 여러 Container 속성을 함께 바꾸는 경우에는 목표 속성을 선언하고 내부 전환을 맡기는 방법도 있습니다. Spring의 트랜잭션처럼 중간 상태를 숨기고 한 번에 확정하는 기능은 아닙니다. 화면은 의도적으로 중간 크기와 색을 보여줍니다.
+
+| 개념 | 이 예제의 의미 |
+| --- | --- |
+| expanded | 즉시 갱신되는 선택 상태 |
+| width·decoration | 전환할 목표 속성 |
+| 부모 제약 | 실제 배치가 허용되는 범위 |
+| child 텍스트 | 별도 전환을 지정하지 않은 내용 |
+
+## 속성과 자식의 전환 범위
+
+[공식 API](https://api.flutter.dev/flutter/widgets/AnimatedContainer-class.html)는 기존 속성에서 새 속성으로 duration과 curve에 맞춰 전환한다고 설명합니다. null 속성은 애니메이션하지 않으며, 자식과 그 하위 위젯 자체를 자동으로 전환하지도 않습니다. 아래에서는 너비·배경색·모서리를 바꾸지만 텍스트는 새 빌드에서 바로 '펼침'으로 바뀝니다. 텍스트를 교차 전환하려면 별도의 AnimatedSwitcher 등을 선택해야 합니다.
+
+[공식 cookbook](https://docs.flutter.dev/cookbook/animation/animated-container)의 상태 갱신 구조를 참고해 무작위 수치 대신 120과 240의 고정 목표를 사용했습니다. 선형 곡선이므로 중간 너비를 계산해 검사할 수 있습니다. color와 decoration을 동시에 지정하지 않고 BoxDecoration 안에 색을 넣었습니다.
+
+## 최소 실행 예제
+
+기존 Flutter 프로젝트의 `lib/main.dart`에서 실행할 수 있습니다. 프레임워크 override 이름은 유지하고 직접 정의한 이름은 스네이크 표기로 썼습니다.
+
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: Container_demo()));
+
+class Container_demo extends StatefulWidget {
+  const Container_demo({super.key});
+  @override
+  State<Container_demo> createState() => _Container_demo_state();
+}
+
+class _Container_demo_state extends State<Container_demo> {
+  bool expanded = false;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              key: const ValueKey('panel'),
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.linear,
+              width: expanded ? 240 : 120,
+              height: 80,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: expanded ? Colors.teal : Colors.blue,
+                borderRadius: BorderRadius.circular(expanded ? 24 : 8),
+              ),
+              child: Text(expanded ? '펼침' : '접힘',
+                  key: const ValueKey('label')),
+            ),
+            TextButton(
+              onPressed: () => setState(() => expanded = !expanded),
+              child: const Text('크기 전환'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+```
+
+처음 배치의 너비는 120입니다. 첫 표시부터 0에서 120으로 커진다고 가정하지 않습니다. 버튼을 누른 뒤 첫 전환 프레임에는 텍스트가 '펼침'으로 바뀌고, 200ms 후 너비는 약 180, 400ms 후에는 240이 됩니다. 같은 State와 key를 유지하는 조건입니다.
+
+## 부모가 더 좁으면 어떻게 될까요
+
+너비 160인 부모 안에 이 예제를 배치하면 목표를 240으로 설정해도 실제 카드 너비는 160을 넘을 수 없습니다. width는 상위 제약을 무시하는 명령이 아닙니다. 작은 화면에서 화면 밖으로 밀려나는 UI를 크기 전환으로 해결하려면 먼저 부모 레이아웃을 확인해야 합니다.
+
+또한 고정 높이 80에 큰 글꼴이나 여러 줄 텍스트를 넣으면 내용이 넘칠 수 있습니다. 단순히 duration을 늘려서는 해결되지 않습니다. 접근성 글꼴 크기, 내용 길이와 가용 너비를 함께 검토합니다. 이 예제의 한 줄 문구만 통과했다고 실제 번역 문구가 모두 안전한 것은 아닙니다.
+
+## 직접 검사한 결과와 한계
+
+같은 소스를 widget test로 실행했습니다. 초기 너비 120, 텍스트 즉시 변경, 200ms의 중간 너비 180, 최종 240, 전환 도중 다시 눌렀을 때 현재 너비에서 반전하는 동작, 너비 160인 부모에서의 제한을 확인했습니다. 장치별 렌더링 시간이나 실제 프레임 드롭은 측정하지 않았습니다.
+
+모서리가 둥글어져도 child가 자동으로 둥근 영역에 잘리는 것은 아닙니다. 이미지가 있는 카드라면 clipBehavior와 그 비용도 검토합니다. 상태 갱신·속성 보간·내용 교체·클리핑을 한 기능으로 묶어 이해하지 않는 것이 이번 연습의 핵심입니다.
+
+## 연습 문제
+
+1. duration을 800ms로 바꾸고 200ms의 너비를 예상한 뒤 검사합니다.
+2. curve를 easeIn으로 바꾸고 시간 절반에 너비 180이 보장되지 않는 이유를 설명합니다.
+3. 부모 너비를 140, 200으로 바꾸고 목표값과 실제 배치값을 각각 기록합니다.
+4. child를 긴 문장과 이미지로 바꿉니다. 글꼴 확대와 모서리 클리핑을 별도 기준으로 확인합니다.

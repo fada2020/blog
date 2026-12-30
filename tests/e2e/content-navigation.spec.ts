@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /이번 주 IT: 실행보다 적용 조건/ })
+    .getByRole("link", { name: /AI agent: 완료 작업당 비용/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/weekly-it-trends-2026-12-29\/$/,
+    /\/blog\/posts\/ai-agent-cost-routing-2026-12-30\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "이번 주 IT: 실행보다 적용 조건",
+    "AI agent: 완료 작업당 비용",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "컴파일러 톱니와 양방향 클라우드 화살표, 보안 점검표가 연결된 일러스트",
+    "여러 모델 경로의 시간과 비용을 완료된 작업 점검표로 모으는 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /이번 주 IT: 실행보다 적용 조건/,
+      name: /AI agent: 완료 작업당 비용/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Flutter 47강: 목표 값까지 보간하기/,
+      name: /Flutter 48강: 속성 전환과 부모 제약/,
     }),
   ).toBeVisible();
 });
