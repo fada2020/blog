@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /AI agent: 완료 작업당 비용/ })
+    .getByRole("link", { name: /오래된 소스의 배포 차단/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/ai-agent-cost-routing-2026-12-30\/$/,
+    /\/blog\/posts\/build-source-guard-2026-12-31\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "AI agent: 완료 작업당 비용",
+    "오래된 소스의 배포 차단",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "여러 모델 경로의 시간과 비용을 완료된 작업 점검표로 모으는 일러스트",
+    "소스 카드와 산출물 목록을 대조하는 검문소가 오래된 패키지를 막는 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /AI agent: 완료 작업당 비용/,
+      name: /오래된 소스의 배포 차단/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Flutter 48강: 속성 전환과 부모 제약/,
+      name: /Kotlin 46강: 없는 키와 기본값/,
     }),
   ).toBeVisible();
 });
