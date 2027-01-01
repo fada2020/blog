@@ -9,21 +9,21 @@ test("홈에서 공개 글을 열 수 있다", async ({ page }) => {
 
   await page
     .locator(".featured-story")
-    .getByRole("link", { name: /오래된 소스의 배포 차단/ })
+    .getByRole("link", { name: /새해 첫 주말의 육아 계획/ })
     .click();
 
   await expect(page).toHaveURL(
-    /\/blog\/posts\/build-source-guard-2026-12-31\/$/,
+    /\/blog\/posts\/toddler-new-year-weekend-2027-01-01\/$/,
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "오래된 소스의 배포 차단",
+    "새해 첫 주말의 육아 계획",
   );
   const heroImage = page.locator(".hero img");
   await expect(heroImage).toHaveAttribute("data-image-component", "true");
   await expect(heroImage).toHaveAttribute("src", /^\/blog\/_image/);
   await expect(heroImage).toHaveAttribute(
     "alt",
-    "소스 카드와 산출물 목록을 대조하는 검문소가 오래된 패키지를 막는 일러스트",
+    "빈 주말 달력과 작은 장갑 그림책 큰 블록이 겨울 창가에 놓인 일러스트",
   );
 });
 
@@ -71,12 +71,12 @@ test("가장 최근 글을 대표 글로, 이전 글을 최신 글 목록에 표
 
   await expect(
     page.locator(".featured-story").getByRole("link", {
-      name: /오래된 소스의 배포 차단/,
+      name: /새해 첫 주말의 육아 계획/,
     }),
   ).toBeVisible();
   await expect(
     page.locator(".post-list").getByRole("link", {
-      name: /Kotlin 46강: 없는 키와 기본값/,
+      name: /Kotlin 47강: 쌍을 두 목록으로/,
     }),
   ).toBeVisible();
 });
@@ -150,7 +150,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("학습 글");
   await expect(
     page.getByRole("link", {
-      name: "Kotlin 42강: 집합과 중복의 의미",
+      name: "Flutter 44강: 남은 공간에서 정렬하기",
     }),
   ).toBeVisible();
 
@@ -158,7 +158,7 @@ test("글 유형 링크로 학습 글을 모아볼 수 있다", async ({ page })
   await expect(page).toHaveURL(/\/blog\/kinds\/learning\/page\/2\/$/);
   await expect(
     page.getByRole("link", {
-      name: "Flutter 42강: 크기 전환의 제약",
+      name: "Kotlin 42강: 집합과 중복의 의미",
     }),
   ).toBeVisible();
 });
