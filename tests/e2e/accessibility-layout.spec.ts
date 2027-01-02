@@ -137,7 +137,7 @@ test("홈의 주요 링크와 테마 버튼에 키보드 초점이 표시된다"
   await expectKeyboardFocusOutline(page, page.getByRole("link", { name: "Field Notes" }));
   await expectKeyboardFocusOutline(
     page,
-    page.getByRole("link", { name: /새해 첫 주말의 육아 계획/ }),
+    page.getByRole("link", { name: /새해 시장의 서로 다른 시계/ }),
   );
   await expectKeyboardFocusOutline(page, page.getByRole("button", { name: "테마 전환" }));
 });
@@ -204,7 +204,7 @@ test("새 IT 브리핑은 모바일에서 광고 슬롯을 포함해 가로로 �
   await page.setViewportSize(viewports[0]);
   await gotoDomReady(
     page,
-    "/blog/posts/toddler-new-year-weekend-2027-01-01/",
+    "/blog/posts/market-new-year-clock-2027-01-02/",
   );
 
   const hasHorizontalOverflow = await page.evaluate(

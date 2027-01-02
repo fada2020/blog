@@ -1,0 +1,104 @@
+---
+title: "Kotlin 48강: 묶음을 펼칠 때"
+description: "flatten과 flatMap으로 중첩 목록을 펼치고, 빈 묶음·중복·원래 그룹 정보와 참조 공유의 경계를 Java Stream과 비교합니다."
+publishedAt: 2027-01-02T08:30:00+09:00
+draft: false
+category: "Backend"
+tags: ["Kotlin", "Java", "Collections"]
+kind: "learning"
+heroImage: "../../assets/blog/kotlin-flatten-groups-2027-01-02/cover.webp"
+heroImageAlt: "여러 작은 트레이의 원소를 하나의 긴 트레이로 펼치는 일러스트"
+imageCredit:
+  label: "직접 생성 이미지"
+series: "Spring 개발자의 Kotlin 학습"
+lesson: 48
+---
+
+## 이번 주 개념
+
+묶음별 결과를 하나의 목록으로 넘길 때 `flatten()`을 씁니다. 각 입력을 먼저 여러 결과로 바꿔야 한다면 `flatMap()`을 씁니다. 두 함수 모두 그룹 경계를 결과에 자동으로 남기지는 않습니다. 빈 묶음도 결과 원소를 만들지 않으므로 펼친 목록만으로 원래 묶음을 복원할 수 없습니다.
+
+> 검증일: 2027년 1월 2일 KST. [공식 릴리스](https://kotlinlang.org/docs/releases.html)와 [Gradle 등록부](https://plugins.gradle.org/plugin/org.jetbrains.kotlin.jvm)를 대조한 최신 안정판은 Kotlin 2.5.0입니다. 2.5.20-Beta1은 제외했습니다. 아래 코드는 기존 Kotlin/JVM 2.3.20과 JDK 21에서 실행했습니다. 2.5.0 실행, Spring 통합 및 성능 측정은 하지 않았습니다.
+
+[47강 unzip](/blog/posts/kotlin-unzip-pairs-2027-01-01/)이 쌍을 열 단위로 나눴다면, 이번에는 여러 행 묶음을 한 줄로 펼칩니다. [34강 chunked](/blog/posts/kotlin-chunked-batch-2026-11-20/)의 반대 방향처럼 보이지만, 원래 크기와 빈 그룹을 모르면 완전한 역변환은 아닙니다.
+
+## Java/Spring에서는 어떻게 다뤘는가
+
+Java Stream에서는 각 그룹을 stream으로 바꾼 다음 `flatMap`으로 합칩니다. Kotlin의 `Iterable.flatMap`은 변환 결과를 모은 List를 즉시 반환합니다. 이름이 같다고 Java Stream이나 Kotlin Sequence의 지연 평가까지 같지는 않습니다.
+
+Spring 서비스에서 주문별 품목을 모아 배송 대상 목록을 만들 수 있습니다. 배송 작업이 주문 번호를 필요로 한다면 품목만 펼치기 전에 주문 번호를 각 결과에 붙여야 합니다. 화면 표시를 위해 그룹을 없애는 것과 업무상 관계를 버리는 것은 다른 결정입니다.
+
+| 입력과 목적 | Java 대응 | Kotlin |
+| --- | --- | --- |
+| 이미 중첩된 목록 합치기 | flatMap 후 수집 | flatten |
+| 행마다 여러 결과 생성 | 변환 stream 합치기 | flatMap |
+| 그룹별 결과 유지 | map | map |
+
+## 최소 실행 예제
+
+```kotlin
+data class Batch(val label: String, val values: List<Int>)
+data class Cell(var value: Int)
+
+fun main() {
+    val groups = listOf(listOf(1, 2), emptyList(), listOf(2, 3))
+    val flattened = groups.flatten()
+    check(flattened == listOf(1, 2, 2, 3))
+    check(flattened.size == groups.sumOf { it.size })
+    check(emptyList<List<Int>>().flatten().isEmpty())
+    check(listOf(emptyList<Int>()).flatten().isEmpty())
+    check(listOf(listOf(1)).flatten() == listOf(1))
+
+    val batches = listOf(Batch("A", listOf(1, 2)), Batch("B", emptyList()))
+    val nested = batches.map { it.values }
+    check(nested.size == 2)
+    check(batches.flatMap { it.values } == nested.flatten())
+    val labeled = batches.flatMap { batch ->
+        batch.values.map { value -> batch.label to value }
+    }
+    check(labeled == listOf("A" to 1, "A" to 2))
+    check(labeled.none { it.first == "B" })
+
+    val mutable_group = mutableListOf(4)
+    val saved = listOf(mutable_group).flatten()
+    mutable_group.add(5)
+    check(saved == listOf(4))
+    val cell = Cell(7)
+    val cells = listOf(listOf(cell)).flatten()
+    check(cells.single() === cell)
+    cell.value = 9
+    check(cells.single().value == 9)
+    println("12 flatten contract checks passed")
+}
+```
+
+출력은 `12 flatten contract checks passed`입니다. 이 예제의 List들은 순서가 있으므로 바깥 목록과 안쪽 목록의 순서대로 결과가 나옵니다. 중복된 2도 남습니다. Set을 입력으로 쓰면 그 Set의 반복 순서를 따라가며, 모든 컬렉션이 같은 정렬 순서를 약속하는 것은 아닙니다.
+
+## 펼친 뒤 사라지는 정보
+
+[flatten API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/flatten.html)는 중첩 컬렉션의 원소를 모은 List를 반환합니다. 한 단계의 중첩을 펼칩니다. 세 단계 중첩을 임의의 깊이까지 재귀적으로 평탄화하는 함수가 아닙니다.
+
+예제의 빈 B 그룹은 `labeled`에 나타나지 않습니다. 그룹에 값이 없었다는 사실도 필요하면 원본 그룹 요약을 별도로 보존해야 합니다. 결과에 그룹 이름을 붙여도 빈 그룹 자체는 복구되지 않습니다. 모든 그룹을 출력해야 하는 보고서라면 펼치지 않은 구조가 더 적합할 수 있습니다.
+
+[flatMap API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/flat-map.html)는 원소마다 만든 Iterable의 내용을 합칩니다. 순수한 변환에서는 `map` 다음 `flatten`과 같은 내용을 만들지만, 중간 중첩 목록의 생성 여부와 함수 평가 시점까지 같은 구현은 아닙니다. 외부 호출이나 상태 변경을 변환 안에 넣고 두 표현을 무조건 교체하지 않습니다.
+
+새 결과 List는 깊은 복사도 아닙니다. 원본 안쪽 목록에 원소를 추가해도 이미 만든 `saved`에는 추가되지 않지만, Cell 객체의 내부 변경은 같은 참조를 통해 보입니다. 읽기 전용 List와 원소 객체의 불변성을 구분합니다.
+
+## Java 개발자가 자주 하는 오해
+
+- flatMap은 중복 제거 함수가 아닙니다. 중복 제거가 필요하면 어떤 키로 같다고 볼지 따로 정합니다.
+- Iterable.flatMap은 무한 입력을 조금씩 처리하는 스트림이 아닙니다. 결과 크기와 메모리를 확인합니다.
+- DB 행을 flatMap으로 펼친다고 N+1 조회가 해결되지는 않습니다. 지연 로딩 접근이 변환 안에 있으면 조회는 계속 발생할 수 있습니다.
+- 성능 우열은 이 예제의 성공만으로 알 수 없습니다. 실제 입력 크기와 할당량을 측정해야 합니다.
+
+## 연습 문제
+
+B 그룹에도 값 3을 넣고 그룹별로 두 배의 값을 만든 뒤 펼쳐 보세요. 결과에 원래 그룹 이름을 남기는 버전과 값만 남기는 버전을 비교합니다. 빈 그룹 수를 결과 List만으로 계산할 수 있는지도 설명해 보세요.
+
+그룹 관계가 필요 없다는 판단을 먼저 한 뒤 펼칩니다. 관계가 필요하다면 변환할 때 식별자를 함께 전달하거나 그룹 구조를 유지하는 편이 이후 복구 작업을 줄입니다.
+
+## 참고자료
+
+- [Kotlin 컬렉션 변환](https://kotlinlang.org/docs/collection-transformations.html)
+- [flatten API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/flatten.html)
+- [flatMap API](https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/flat-map.html)
